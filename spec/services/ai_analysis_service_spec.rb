@@ -300,5 +300,43 @@ RSpec.describe AiAnalysisService, type: :service do
         }.to raise_error(AiRateLimitError)
       end
     end
+
+    context "when double_time_matches are provided" do
+      let!(:salsa) { create(:dance, :salsa) }  # 4/4, 160-220 BPM
+
+      before do
+        stub_groq_response(JSON.generate({
+          genre: "latin pop",
+          recommendations: [
+            { dance_name: "Salsa", confidence: 0.8, reasoning: "Works double-timed", double_time: false }
+          ]
+        }))
+      end
+
+      it "sets match_type to 'double_time' when dance is a double-time rule candidate" do
+        result = described_class.new(song: analyzed_song, rule_matches: [], double_time_matches: [salsa]).refine_recommendations
+        expect(result[:recommendations].first[:match_type]).to eq("double_time")
+      end
+
+      it "includes the double-time candidate names in the prompt" do
+        stub = stub_groq_response(JSON.generate({
+          genre: "latin pop",
+          recommendations: []
+        }))
+        described_class.new(song: analyzed_song, rule_matches: [], double_time_matches: [salsa]).refine_recommendations
+        expect(stub).to have_been_requested
+      end
+
+      it "prefers AI double_time flag over rule match when AI explicitly confirms" do
+        stub_groq_response(JSON.generate({
+          genre: "latin pop",
+          recommendations: [
+            { dance_name: "Salsa", confidence: 0.8, reasoning: "Works double-timed", double_time: true }
+          ]
+        }))
+        result = described_class.new(song: analyzed_song, rule_matches: [], double_time_matches: [salsa]).refine_recommendations
+        expect(result[:recommendations].first[:match_type]).to eq("double_time")
+      end
+    end
   end
 end

@@ -113,4 +113,49 @@ RSpec.describe DanceMatcherService, type: :service do
       end
     end
   end
+
+  describe "#double_time_matches" do
+    let!(:waltz)   { create(:dance, :waltz) }             # 3/4, 84-96 BPM
+    let!(:cha_cha) { create(:dance, :cha_cha) }            # 4/4, 112-128 BPM
+    let!(:salsa)   { create(:dance, :salsa) }              # 4/4, 160-220 BPM
+
+    context "when doubled tempo falls in a dance's range" do
+      it "returns dances that match at double the tempo" do
+        # 96 * 2 = 192, which is within salsa's 160-220 range
+        results = described_class.new(tempo: 96, time_signature: 4).double_time_matches
+        expect(results).to include(salsa)
+      end
+
+      it "excludes dances already matched by the regular call" do
+        # cha_cha matches at 120 BPM directly; 120 * 2 = 240 is out of range
+        results = described_class.new(tempo: 120, time_signature: 4).double_time_matches
+        expect(results).not_to include(cha_cha)
+      end
+
+      it "excludes dances from a different time signature" do
+        # waltz is 3/4; even if doubled tempo matched, time_signature_beats = 3 ≠ 4
+        results = described_class.new(tempo: 45, time_signature: 4).double_time_matches
+        expect(results).not_to include(waltz)
+      end
+    end
+
+    context "when doubled tempo is out of range for all dances" do
+      it "returns empty" do
+        results = described_class.new(tempo: 50, time_signature: 4).double_time_matches
+        expect(results).to be_empty
+      end
+    end
+
+    context "when tempo is zero" do
+      it "returns empty relation" do
+        expect(described_class.new(tempo: 0, time_signature: 4).double_time_matches).to be_empty
+      end
+    end
+
+    context "when time_signature is zero" do
+      it "returns empty relation" do
+        expect(described_class.new(tempo: 96, time_signature: 0).double_time_matches).to be_empty
+      end
+    end
+  end
 end

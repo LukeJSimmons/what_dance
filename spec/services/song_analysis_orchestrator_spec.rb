@@ -210,6 +210,94 @@ RSpec.describe SongAnalysisOrchestrator, type: :service do
       end
     end
 
+    context "when song tempo has double-time rule candidates" do
+      let(:song) { create(:song) }
+      let!(:salsa) { create(:dance, :salsa) }  # 4/4, 160-220 BPM; 96 * 2 = 192 fits
+
+      before do
+        allow(mock_spotify_service).to receive(:call).and_return({
+          tempo: 96.0, time_signature: 4, energy: 0.7
+        })
+        allow(mock_ai_service).to receive(:refine_recommendations).and_return({
+          genre: "latin pop",
+          recommendations: [{ dance_name: "Salsa", confidence: 0.8, reasoning: "Double time", match_type: "double_time" }]
+        })
+      end
+
+      it "passes double_time_matches to AiAnalysisService" do
+        expect(AiAnalysisService).to receive(:new).with(
+          hash_including(double_time_matches: [salsa])
+        ).and_return(mock_ai_service)
+        described_class.new(song: song).call
+      end
+
+      context "when AI omits the double-time dance from recommendations" do
+        before do
+          allow(mock_ai_service).to receive(:refine_recommendations).and_return({
+            genre: "latin pop",
+            recommendations: [{ dance_name: "Rumba", confidence: 0.85, reasoning: "Slow Latin feel", match_type: "ai_recommended" }]
+          })
+        end
+
+        it "supplements with the double-time rule match" do
+          described_class.new(song: song).call
+          song_dance = song.reload.song_dances.find_by(dance: salsa)
+          expect(song_dance).to be_present
+          expect(song_dance.match_type).to eq("double_time")
+        end
+      end
+    end
+
+    context "when AI fallback classifies a double-time dance via rule match" do
+      let(:song) { create(:song) }
+      let!(:salsa) { create(:dance, :salsa) }  # 4/4, 160-220 BPM
+
+      before do
+        allow(mock_spotify_service).to receive(:call).and_return(nil)
+        allow(mock_ai_service).to receive(:estimate_and_recommend).and_return({
+          audio_features: { tempo: 96.0, time_signature: 4, energy: 0.7, genre: "latin pop" },
+          recommendations: [
+            { dance_name: "Salsa", confidence: 0.8, reasoning: "Great beat", match_type: "ai_recommended" }
+          ]
+        })
+      end
+
+      it "upgrades match_type to 'double_time' for dances that match at doubled tempo" do
+        described_class.new(song: song).call
+        song_dance = song.reload.song_dances.find_by(dance: salsa)
+        expect(song_dance).to be_present
+        expect(song_dance.match_type).to eq("double_time")
+      end
+    end
+
+    context "when AI does not recommend a double-time dance but rule engine finds one" do
+      let(:song) { create(:song) }
+      let!(:salsa) { create(:dance, :salsa) }  # 4/4, 160-220 BPM; 96 * 2 = 192 fits
+
+      before do
+        allow(mock_spotify_service).to receive(:call).and_return(nil)
+        allow(mock_ai_service).to receive(:estimate_and_recommend).and_return({
+          audio_features: { tempo: 96.0, time_signature: 4, energy: 0.5, genre: "latin pop" },
+          recommendations: [
+            { dance_name: "Cha Cha", confidence: 0.85, reasoning: "Good fit", match_type: "ai_recommended" }
+          ]
+        })
+      end
+
+      it "automatically adds the double-time rule match" do
+        described_class.new(song: song).call
+        song_dance = song.reload.song_dances.find_by(dance: salsa)
+        expect(song_dance).to be_present
+        expect(song_dance.match_type).to eq("double_time")
+      end
+
+      it "preserves the AI recommendations alongside the supplemented dance" do
+        described_class.new(song: song).call
+        match_types = song.reload.song_dances.pluck(:match_type)
+        expect(match_types).to include("ai_recommended", "double_time")
+      end
+    end
+
     context "when called multiple times on the same song" do
       let(:song) { create(:song) }
 

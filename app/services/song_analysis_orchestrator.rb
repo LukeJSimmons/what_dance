@@ -16,7 +16,7 @@ class SongAnalysisOrchestrator
         recommendations = ai_estimate_and_recommend
       end
 
-      create_song_dances(recommendations) if recommendations
+      create_song_dances(supplement_double_time_matches(recommendations)) if recommendations
       @song.update!(analyzed: true, analyzed_at: Time.current)
     end
 
@@ -39,12 +39,11 @@ class SongAnalysisOrchestrator
 
   # External audio features available — AI call for recommendations only.
   def ai_refine_recommendations
-    rule_matches = DanceMatcherService.new(
-      tempo: @song.tempo,
-      time_signature: @song.time_signature
-    ).call.to_a
+    matcher = DanceMatcherService.new(tempo: @song.tempo, time_signature: @song.time_signature)
+    rule_matches = matcher.call.to_a
+    double_time_matches = matcher.double_time_matches.to_a
 
-    AiAnalysisService.new(song: @song, rule_matches: rule_matches).refine_recommendations
+    AiAnalysisService.new(song: @song, rule_matches: rule_matches, double_time_matches: double_time_matches).refine_recommendations
   end
 
   # No external features — single AI call for both audio features and recommendations.
@@ -61,13 +60,18 @@ class SongAnalysisOrchestrator
     )
 
     # Classify match types against tempo rules now that we have features
-    rule_match_names = DanceMatcherService.new(
-      tempo: @song.tempo,
-      time_signature: @song.time_signature
-    ).call.map(&:name)
+    matcher = DanceMatcherService.new(tempo: @song.tempo, time_signature: @song.time_signature)
+    rule_match_names = matcher.call.map(&:name)
+    double_time_match_names = matcher.double_time_matches.map(&:name)
 
     result[:recommendations].map do |rec|
-      rec.merge(match_type: rule_match_names.include?(rec[:dance_name]) ? "both" : rec[:match_type])
+      if rule_match_names.include?(rec[:dance_name])
+        rec.merge(match_type: "both")
+      elsif double_time_match_names.include?(rec[:dance_name])
+        rec.merge(match_type: "double_time")
+      else
+        rec
+      end
     end
   end
 
@@ -83,5 +87,25 @@ class SongAnalysisOrchestrator
         sd.reasoning = rec[:reasoning]
       end
     end
+  end
+
+  def supplement_double_time_matches(recommendations)
+    return recommendations if @song.tempo.blank?
+
+    matcher = DanceMatcherService.new(tempo: @song.tempo, time_signature: @song.time_signature)
+    already_recommended = recommendations.map { |r| r[:dance_name] }
+
+    additions = matcher.double_time_matches
+      .reject { |dance| already_recommended.include?(dance.name) }
+      .map do |dance|
+        {
+          dance_name: dance.name,
+          confidence: 0.6,
+          reasoning: "Matches at double time (~#{(@song.tempo * 2).round} BPM effective)",
+          match_type: "double_time"
+        }
+      end
+
+    recommendations + additions
   end
 end

@@ -34,5 +34,14 @@ FactoryBot.define do
       min_tempo { 80 }
       max_tempo { 130 }
     end
+
+    trait :salsa do
+      name { "Salsa" }
+      categories { ["rhythm", "latin", "social"] }
+      time_signature { "4/4" }
+      time_signature_beats { 4 }
+      min_tempo { 160 }
+      max_tempo { 220 }
+    end
   end
 end

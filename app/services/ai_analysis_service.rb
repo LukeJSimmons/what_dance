@@ -13,9 +13,10 @@ class AiAnalysisService
   GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
   LATIN_GENRES = %w[latin salsa bachata cumbia merengue flamenco reggaeton bolero mambo tango].freeze
 
-  def initialize(song:, rule_matches: [])
+  def initialize(song:, rule_matches: [], double_time_matches: [])
     @song = song
     @rule_matches = rule_matches
+    @double_time_rule_matches = double_time_matches
     @conn = Faraday.new do |f|
       f.response :raise_error
     end
@@ -212,6 +213,7 @@ class AiAnalysisService
     }.join("\n")
 
     rule_match_names = @rule_matches.map(&:name).join(", ")
+    double_time_names = @double_time_rule_matches.map(&:name).join(", ")
 
     <<~PROMPT
       Song: "#{@song.title}" by #{@song.artist}
@@ -222,6 +224,7 @@ class AiAnalysisService
       Genre: #{@song.genre || 'Unknown'}
 
       Rule-based tempo matches: #{rule_match_names.presence || 'None'}
+      Rule-based double-time candidates: #{double_time_names.presence || 'None'}
 
       Available dances:
       #{dance_catalog}
@@ -323,9 +326,10 @@ class AiAnalysisService
 
   def parse_recommendations_array(dances_data)
     rule_match_names = @rule_matches.map(&:name)
+    double_time_rule_names = @double_time_rule_matches.map(&:name)
 
     dances_data.map do |d|
-      match_type = if d["double_time"]
+      match_type = if d["double_time"] || double_time_rule_names.include?(d["dance_name"])
         "double_time"
       elsif rule_match_names.include?(d["dance_name"])
         "both"
