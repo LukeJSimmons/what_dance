@@ -1,5 +1,6 @@
 class SongsController < ApplicationController
   def index
+    @recent_songs = Song.where.not(analyzed_at: nil).order(analyzed_at: :desc).limit(5)
   end
 
   def search
@@ -33,7 +34,11 @@ class SongsController < ApplicationController
     end
 
     unless @song.analyzed?
-      SongAnalysisOrchestrator.new(song: @song).call
+      begin
+        SongAnalysisOrchestrator.new(song: @song).call
+      rescue AiRateLimitError => e
+        flash[:alert] = ai_rate_limit_message(e)
+      end
     end
 
     redirect_to song_path(@song)
@@ -44,7 +49,22 @@ class SongsController < ApplicationController
     @song_dances = @song.song_dances.includes(:dance).order(confidence: :desc)
   end
 
+  def reanalyze
+    @song = Song.find(params[:id])
+    @song.update!(analyzed: false, tempo: nil, time_signature: nil, energy: nil, audio_features_source: "pending")
+    @song.song_dances.destroy_all
+    SongAnalysisOrchestrator.new(song: @song).call
+    redirect_to song_path(@song), notice: "Song analysis updated"
+  rescue AiRateLimitError => e
+    redirect_to song_path(@song), alert: ai_rate_limit_message(e)
+  end
+
   private
+
+  def ai_rate_limit_message(error = nil)
+    wait = error&.retry_after ? "retry in #{error.retry_after}" : "try again shortly"
+    "AI analysis is temporarily rate limited — #{wait}. Dance recommendations could not be generated."
+  end
 
   def find_track_from_spotify(spotify_id)
     track = RSpotify::Track.find(spotify_id)

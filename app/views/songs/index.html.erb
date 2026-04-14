@@ -24,3 +24,27 @@
   <div id="search-results" data-search-target="results" class="mt-4">
   </div>
 </div>
+
+<% if @recent_songs.any? %>
+  <div class="max-w-2xl mx-auto mt-10">
+    <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Recently Searched</h2>
+    <div class="space-y-2">
+      <% @recent_songs.each do |song| %>
+        <%= link_to song_path(song), class: "flex items-center gap-3 bg-white rounded-xl border border-gray-200 px-4 py-3 hover:shadow-md transition" do %>
+          <% if song.album_art_url %>
+            <img src="<%= song.album_art_url %>" alt="" class="w-10 h-10 rounded-lg object-cover flex-shrink-0">
+          <% else %>
+            <div class="w-10 h-10 rounded-lg bg-gray-100 flex-shrink-0"></div>
+          <% end %>
+          <div class="flex-1 min-w-0">
+            <p class="font-medium text-gray-900 truncate"><%= song.title %></p>
+            <p class="text-sm text-gray-500 truncate"><%= song.artist %></p>
+          </div>
+          <% if song.tempo %>
+            <span class="text-xs text-gray-400 flex-shrink-0"><%= song.tempo.round %> BPM</span>
+          <% end %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+<% end %>

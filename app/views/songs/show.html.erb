@@ -27,15 +27,28 @@
           <% end %>
           <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium
             <%= @song.audio_features_source == 'spotify' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800' %>">
-            <%= @song.audio_features_source == 'spotify' ? 'Spotify Data' : 'AI Estimated' %>
+            <%= case @song.audio_features_source
+                when 'spotify'     then 'Spotify Data'
+                else 'AI Estimated'
+                end %>
           </span>
         </div>
       <% end %>
 
-      <% if @song.spotify_url %>
-        <%= link_to "Open in Spotify", @song.spotify_url, target: "_blank", rel: "noopener",
-            class: "inline-flex items-center gap-2 mt-4 text-green-600 hover:text-green-800" %>
-      <% end %>
+      <div class="flex items-center gap-4 mt-4 flex-wrap">
+        <% if @song.spotify_url %>
+          <%= link_to "Open in Spotify", @song.spotify_url, target: "_blank", rel: "noopener",
+              class: "inline-flex items-center gap-2 text-green-600 hover:text-green-800" %>
+        <% end %>
+        <%= button_to "Reanalyze", reanalyze_song_path(@song),
+            method: :post,
+            class: "inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition" %>
+        <% if @song.analyzed_at %>
+          <span class="text-xs text-gray-400">
+            Last analyzed <%= time_ago_in_words(@song.analyzed_at) %> ago
+          </span>
+        <% end %>
+      </div>
     </div>
   </div>
 </div>
@@ -77,14 +90,16 @@
 
             <span class="px-2 py-0.5 text-xs rounded font-medium
               <%= case song_dance.match_type
-                  when 'both' then 'bg-green-100 text-green-700'
-                  when 'tempo_match' then 'bg-blue-100 text-blue-700'
+                  when 'both'           then 'bg-green-100 text-green-700'
+                  when 'tempo_match'    then 'bg-blue-100 text-blue-700'
                   when 'ai_recommended' then 'bg-purple-100 text-purple-700'
+                  when 'double_time'    then 'bg-orange-100 text-orange-700'
                   end %>">
               <%= case song_dance.match_type
-                  when 'both' then 'Tempo + AI'
-                  when 'tempo_match' then 'Tempo Match'
+                  when 'both'           then 'Tempo + AI'
+                  when 'tempo_match'    then 'Tempo Match'
                   when 'ai_recommended' then 'AI Pick'
+                  when 'double_time'    then 'Double Time'
                   end %>
             </span>
           </div>
@@ -98,7 +113,12 @@
   </div>
 <% else %>
   <div class="text-center py-12 text-gray-500">
-    <p class="text-lg">No dance matches found for this song.</p>
-    <p class="mt-2">This could happen if the song's tempo or time signature couldn't be determined.</p>
+    <% if @song.audio_features_source == "pending" %>
+      <p class="text-lg font-medium text-red-600">AI analysis failed</p>
+      <p class="mt-2">The AI service is temporarily rate limited. Wait a minute and use the Reanalyze button to try again.</p>
+    <% else %>
+      <p class="text-lg">No dance matches found for this song.</p>
+      <p class="mt-2">This can happen if the song's style doesn't clearly match a partner dance.</p>
+    <% end %>
   </div>
 <% end %>

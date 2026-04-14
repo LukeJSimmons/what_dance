@@ -8,6 +8,9 @@ Rails.application.routes.draw do
       get :search
       get :lookup
     end
+    member do
+      post :reanalyze
+    end
   end
 
   resources :dances, only: [:index, :show]
