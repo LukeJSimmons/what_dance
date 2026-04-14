@@ -1,0 +1,54 @@
+---
+http_interactions:
+- request:
+    method: get
+    uri: https://api.spotify.com/v1/audio-features/3MrRksHupTVEQ7YbA0FsZK
+    body:
+      encoding: US-ASCII
+      string: ''
+    headers:
+      Accept:
+      - "*/*"
+      Authorization:
+      - Bearer <SPOTIFY_ACCESS_TOKEN>
+  response:
+    status:
+      code: 403
+      message: Forbidden
+    headers:
+      Content-Type:
+      - application/json; charset=utf-8
+    body:
+      encoding: UTF-8
+      string: '{"error":{"status":403,"message":"Forbidden"}}'
+  recorded_at: Tue, 14 Apr 2026 17:00:00 GMT
+- request:
+    method: post
+    uri: https://api.groq.com/openai/v1/chat/completions
+    body:
+      encoding: UTF-8
+      string: ''
+    headers:
+      Content-Type:
+      - application/json
+      Authorization:
+      - Bearer <GROQ_API_KEY>
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      Content-Type:
+      - application/json; charset=UTF-8
+    body:
+      encoding: UTF-8
+      string: '{"choices":[{"message":{"content":"{\"audio_features\":{\"tempo\":103.5,\"time_signature\":4,\"energy\":0.87},\"recommendations\":[{\"dance_name\":\"Rumba\",\"confidence\":0.88,\"reasoning\":\"Stayin''
+        Alive sits at ~103.5 BPM in 4/4 — squarely in Rumba range. Its sensual disco
+        groove and mid-tempo swagger suit Rumba''s hip movement and close connection.\"},{\"dance_name\":\"West
+        Coast Swing\",\"confidence\":0.78,\"reasoning\":\"The smooth, funky disco
+        feel of Stayin'' Alive fits West Coast Swing''s improvisational, slot-based
+        style at this tempo.\"},{\"dance_name\":\"Bachata\",\"confidence\":0.55,\"reasoning\":\"While
+        slightly below Bachata''s typical tempo range, the song''s laid-back groove
+        could work for a slower Bachata interpretation.\"}]}"}}]}'
+  recorded_at: Tue, 14 Apr 2026 17:00:01 GMT
+recorded_with: VCR 6.4.0
