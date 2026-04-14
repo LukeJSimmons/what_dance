@@ -1,0 +1,210 @@
+require "rails_helper"
+
+RSpec.describe SongAnalysisOrchestrator, type: :service do
+  let!(:cha_cha) { create(:dance, :cha_cha) }  # 4/4, 112-128 BPM
+  let!(:wcs)     { create(:dance, :west_coast_swing) } # 4/4, 80-130 BPM
+
+  let(:mock_ai_service) { instance_double(AiAnalysisService) }
+
+  before do
+    allow(AiAnalysisService).to receive(:new).and_return(mock_ai_service)
+    allow(mock_ai_service).to receive(:refine_recommendations).and_return([
+      { dance_name: "Cha Cha", confidence: 0.9, reasoning: "Great tempo", match_type: "both" }
+    ])
+  end
+
+  describe "#call" do
+    context "when the song is already analyzed" do
+      let(:song) { create(:song, :analyzed) }
+
+      it "returns the song without re-analyzing" do
+        expect(SpotifyAudioFeaturesService).not_to receive(:new)
+        result = described_class.new(song: song).call
+        expect(result).to eq(song)
+      end
+
+      it "does not create new song_dances" do
+        expect {
+          described_class.new(song: song).call
+        }.not_to change(SongDance, :count)
+      end
+    end
+
+    context "full pipeline with Spotify features available" do
+      let(:song) { create(:song) }
+      let(:mock_spotify_service) { instance_double(SpotifyAudioFeaturesService) }
+
+      before do
+        allow(SpotifyAudioFeaturesService).to receive(:new).and_return(mock_spotify_service)
+        allow(mock_spotify_service).to receive(:call).and_return({
+          tempo: 120.0,
+          time_signature: 4,
+          energy: 0.8
+        })
+        allow(mock_ai_service).to receive(:refine_recommendations).and_return([
+          { dance_name: "Cha Cha", confidence: 0.9, reasoning: "Good tempo", match_type: "both" }
+        ])
+      end
+
+      it "fetches audio features from Spotify" do
+        expect(SpotifyAudioFeaturesService).to receive(:new).with(spotify_id: song.spotify_id)
+        described_class.new(song: song).call
+      end
+
+      it "updates song with Spotify audio features" do
+        described_class.new(song: song).call
+        song.reload
+
+        expect(song.tempo).to eq(120.0)
+        expect(song.time_signature).to eq(4)
+        expect(song.energy).to eq(0.8)
+        expect(song.audio_features_source).to eq("spotify")
+      end
+
+      it "marks the song as analyzed" do
+        described_class.new(song: song).call
+        expect(song.reload.analyzed).to be true
+      end
+
+      it "creates SongDance records for matched dances" do
+        expect {
+          described_class.new(song: song).call
+        }.to change(SongDance, :count).by(1)
+      end
+
+      it "creates SongDance with correct attributes" do
+        described_class.new(song: song).call
+        song_dance = song.song_dances.first
+
+        expect(song_dance.dance).to eq(cha_cha)
+        expect(song_dance.match_type).to eq("both")
+        expect(song_dance.confidence).to eq(0.9)
+        expect(song_dance.reasoning).to eq("Good tempo")
+      end
+
+      it "does not call AI for audio feature estimation when Spotify succeeds" do
+        expect(mock_ai_service).not_to receive(:estimate_audio_features)
+        described_class.new(song: song).call
+      end
+    end
+
+    context "full pipeline with AI fallback when Spotify fails" do
+      let(:song) { create(:song) }
+      let(:mock_spotify_service) { instance_double(SpotifyAudioFeaturesService) }
+
+      before do
+        allow(SpotifyAudioFeaturesService).to receive(:new).and_return(mock_spotify_service)
+        allow(mock_spotify_service).to receive(:call).and_return(nil)
+        allow(mock_ai_service).to receive(:estimate_audio_features).and_return({
+          tempo: 118.0,
+          time_signature: 4,
+          energy: 0.6
+        })
+        allow(mock_ai_service).to receive(:refine_recommendations).and_return([
+          { dance_name: "Cha Cha", confidence: 0.7, reasoning: "AI estimated", match_type: "both" }
+        ])
+      end
+
+      it "falls back to AI for audio feature estimation" do
+        expect(mock_ai_service).to receive(:estimate_audio_features)
+        described_class.new(song: song).call
+      end
+
+      it "updates song with AI-estimated audio features" do
+        described_class.new(song: song).call
+        song.reload
+
+        expect(song.tempo).to eq(118.0)
+        expect(song.time_signature).to eq(4)
+        expect(song.energy).to eq(0.6)
+        expect(song.audio_features_source).to eq("ai_estimated")
+      end
+
+      it "marks the song as analyzed" do
+        described_class.new(song: song).call
+        expect(song.reload.analyzed).to be true
+      end
+
+      it "creates SongDance records via AI recommendations" do
+        expect {
+          described_class.new(song: song).call
+        }.to change(SongDance, :count).by(1)
+      end
+    end
+
+    context "when Spotify fails and AI estimation also fails" do
+      let(:song) { create(:song) }
+      let(:mock_spotify_service) { instance_double(SpotifyAudioFeaturesService) }
+
+      before do
+        allow(SpotifyAudioFeaturesService).to receive(:new).and_return(mock_spotify_service)
+        allow(mock_spotify_service).to receive(:call).and_return(nil)
+        allow(mock_ai_service).to receive(:estimate_audio_features).and_return(nil)
+      end
+
+      it "marks the song as analyzed even with no features" do
+        described_class.new(song: song).call
+        expect(song.reload.analyzed).to be true
+      end
+
+      it "does not create any SongDance records" do
+        expect {
+          described_class.new(song: song).call
+        }.not_to change(SongDance, :count)
+      end
+    end
+
+    context "when AI recommendation contains a dance not in the database" do
+      let(:song) { create(:song) }
+      let(:mock_spotify_service) { instance_double(SpotifyAudioFeaturesService) }
+
+      before do
+        allow(SpotifyAudioFeaturesService).to receive(:new).and_return(mock_spotify_service)
+        allow(mock_spotify_service).to receive(:call).and_return({
+          tempo: 120.0,
+          time_signature: 4,
+          energy: 0.8
+        })
+        allow(mock_ai_service).to receive(:refine_recommendations).and_return([
+          { dance_name: "NonexistentDance", confidence: 0.9, reasoning: "Made up dance", match_type: "ai_recommended" }
+        ])
+      end
+
+      it "skips creating SongDance for nonexistent dances" do
+        expect {
+          described_class.new(song: song).call
+        }.not_to change(SongDance, :count)
+      end
+
+      it "still marks the song as analyzed" do
+        described_class.new(song: song).call
+        expect(song.reload.analyzed).to be true
+      end
+    end
+
+    context "when called multiple times on the same song" do
+      let(:song) { create(:song) }
+      let(:mock_spotify_service) { instance_double(SpotifyAudioFeaturesService) }
+
+      before do
+        allow(SpotifyAudioFeaturesService).to receive(:new).and_return(mock_spotify_service)
+        allow(mock_spotify_service).to receive(:call).and_return({
+          tempo: 120.0,
+          time_signature: 4,
+          energy: 0.8
+        })
+        allow(mock_ai_service).to receive(:refine_recommendations).and_return([
+          { dance_name: "Cha Cha", confidence: 0.9, reasoning: "Good tempo", match_type: "both" }
+        ])
+      end
+
+      it "does not duplicate SongDance records on re-analysis" do
+        described_class.new(song: song).call
+        # Second call — song is now analyzed so it returns early
+        expect {
+          described_class.new(song: song).call
+        }.not_to change(SongDance, :count)
+      end
+    end
+  end
+end
