@@ -7,57 +7,72 @@ class SongAnalysisOrchestrator
     return @song if @song.analyzed?
 
     ActiveRecord::Base.transaction do
-      fetch_audio_features
-      match_dances
-      @song.update!(analyzed: true)
+      if (spotify_features = SpotifyAudioFeaturesService.new(spotify_id: @song.spotify_id).call)
+        apply_audio_features(spotify_features, source: "spotify")
+        recommendations = ai_refine_recommendations
+      else
+        recommendations = ai_estimate_and_recommend
+      end
+
+      create_song_dances(recommendations) if recommendations
+      @song.update!(analyzed: true, analyzed_at: Time.current)
     end
 
     @song.reload
+  rescue AiRateLimitError
+    @song.reload
+    raise
   end
 
   private
 
-  def fetch_audio_features
-    features = SpotifyAudioFeaturesService.new(spotify_id: @song.spotify_id).call
-
-    if features
-      @song.update!(
-        tempo: features[:tempo],
-        time_signature: features[:time_signature],
-        energy: features[:energy],
-        audio_features_source: "spotify"
-      )
-    else
-      ai_features = AiAnalysisService.new(song: @song).estimate_audio_features
-      if ai_features
-        @song.update!(
-          tempo: ai_features[:tempo],
-          time_signature: ai_features[:time_signature],
-          energy: ai_features[:energy],
-          audio_features_source: "ai_estimated"
-        )
-      end
-    end
+  def apply_audio_features(features, source:)
+    @song.update!(
+      tempo: features[:tempo],
+      time_signature: features[:time_signature],
+      energy: features[:energy],
+      audio_features_source: source
+    )
   end
 
-  def match_dances
-    return unless @song.tempo.present? && @song.time_signature.present?
-
+  # External audio features available — AI call for recommendations only.
+  def ai_refine_recommendations
     rule_matches = DanceMatcherService.new(
       tempo: @song.tempo,
       time_signature: @song.time_signature
     ).call.to_a
 
-    ai_service = AiAnalysisService.new(song: @song, rule_matches: rule_matches)
-    recommendations = ai_service.refine_recommendations
+    AiAnalysisService.new(song: @song, rule_matches: rule_matches).refine_recommendations
+  end
 
-    create_song_dances(recommendations)
+  # No external features — single AI call for both audio features and recommendations.
+  def ai_estimate_and_recommend
+    result = AiAnalysisService.new(song: @song).estimate_and_recommend
+    return nil unless result
+
+    @song.update!(
+      tempo: result[:audio_features][:tempo],
+      time_signature: result[:audio_features][:time_signature],
+      energy: result[:audio_features][:energy],
+      audio_features_source: "ai_estimated"
+    )
+
+    # Classify match types against tempo rules now that we have features
+    rule_match_names = DanceMatcherService.new(
+      tempo: @song.tempo,
+      time_signature: @song.time_signature
+    ).call.map(&:name)
+
+    result[:recommendations].map do |rec|
+      rec.merge(match_type: rule_match_names.include?(rec[:dance_name]) ? "both" : rec[:match_type])
+    end
   end
 
   def create_song_dances(recommendations)
     recommendations.each do |rec|
       dance = Dance.find_by(name: rec[:dance_name])
       next unless dance
+      next if dance.time_signature_beats != @song.time_signature
 
       SongDance.find_or_create_by!(song: @song, dance: dance) do |sd|
         sd.match_type = rec[:match_type]
