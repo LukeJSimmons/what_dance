@@ -17,7 +17,7 @@ RSpec.describe SpotifySearchService, type: :service do
 
     context "with a valid query" do
       before do
-        allow(RSpotify::Track).to receive(:search).with("Test Song", limit: 15).and_return([mock_track])
+        allow(RSpotify::Track).to receive(:search).with("Test Song", limit: 10).and_return([mock_track])
       end
 
       it "returns formatted track results" do

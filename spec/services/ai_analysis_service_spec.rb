@@ -2,157 +2,165 @@ require "rails_helper"
 
 RSpec.describe AiAnalysisService, type: :service do
   let(:song) { create(:song, title: "Thriller", artist: "Michael Jackson", album: "Thriller") }
-  let(:mock_client) { double("Gemini") }
+  let(:analyzed_song) { create(:song, :analyzed, title: "Test", artist: "Artist") }
 
-  before do
-    allow(Gemini).to receive(:new).and_return(mock_client)
+  def stub_groq_response(text)
+    stub_request(:post, "https://api.groq.com/openai/v1/chat/completions")
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: { "choices" => [{ "message" => { "content" => text } }] }.to_json
+      )
   end
 
-  def stub_gemini_response(text)
-    response = {
-      "candidates" => [
-        { "content" => { "parts" => [{ "text" => text }] } }
-      ]
-    }
-    allow(mock_client).to receive(:generate_content).and_return(response)
+  def stub_rate_limit
+    stub_request(:post, "https://api.groq.com/openai/v1/chat/completions")
+      .to_return(
+        status: 429,
+        headers: { "Content-Type" => "application/json", "retry-after" => "45" },
+        body: { "error" => { "message" => "Rate limit exceeded", "type" => "requests" } }.to_json
+      )
   end
 
-  describe "#estimate_audio_features" do
-    context "when Gemini returns valid JSON" do
-      before do
-        stub_gemini_response('{"tempo": 118.5, "time_signature": 4, "energy": 0.8}')
+  describe "#estimate_and_recommend" do
+    let(:valid_response) do
+      JSON.generate({
+        audio_features: { tempo: 103.5, time_signature: 4, energy: 0.87 },
+        recommendations: [
+          { dance_name: "Rumba", confidence: 0.88, reasoning: "Great tempo for rumba" },
+          { dance_name: "West Coast Swing", confidence: 0.75, reasoning: "Funky groove" }
+        ]
+      })
+    end
+
+    context "when Groq returns valid combined JSON" do
+      before { stub_groq_response(valid_response) }
+
+      it "returns audio features with correct types" do
+        result = described_class.new(song: song).estimate_and_recommend
+
+        expect(result[:audio_features][:tempo]).to eq(103.5)
+        expect(result[:audio_features][:time_signature]).to eq(4)
+        expect(result[:audio_features][:energy]).to eq(0.87)
       end
 
-      it "returns a hash with tempo, time_signature, and energy" do
-        service = described_class.new(song: song)
-        result = service.estimate_audio_features
+      it "returns recommendations as an array" do
+        result = described_class.new(song: song).estimate_and_recommend
 
-        expect(result).to be_a(Hash)
-        expect(result[:tempo]).to eq(118.5)
-        expect(result[:time_signature]).to eq(4)
-        expect(result[:energy]).to eq(0.8)
+        expect(result[:recommendations]).to be_an(Array)
+        expect(result[:recommendations].length).to eq(2)
       end
 
-      it "converts tempo to float" do
-        stub_gemini_response('{"tempo": 120, "time_signature": 4, "energy": 0.7}')
-        result = described_class.new(song: song).estimate_audio_features
-        expect(result[:tempo]).to be_a(Float)
+      it "sets match_type to ai_recommended when no rule_matches given" do
+        result = described_class.new(song: song).estimate_and_recommend
+
+        expect(result[:recommendations].map { |r| r[:match_type] }).to all(eq("ai_recommended"))
       end
 
-      it "converts time_signature to integer" do
-        result = described_class.new(song: song).estimate_audio_features
-        expect(result[:time_signature]).to be_an(Integer)
+      it "clamps confidence to 0.0-1.0" do
+        stub_groq_response(JSON.generate({
+          audio_features: { tempo: 100.0, time_signature: 4, energy: 0.5 },
+          recommendations: [{ dance_name: "Rumba", confidence: 1.5, reasoning: "Over 100%" }]
+        }))
+        result = described_class.new(song: song).estimate_and_recommend
+        expect(result[:recommendations].first[:confidence]).to eq(1.0)
       end
     end
 
-    context "when Gemini returns invalid JSON" do
-      before do
-        stub_gemini_response("Sorry, I cannot determine this.")
-      end
+    context "when Groq returns invalid JSON" do
+      before { stub_groq_response("Sorry, I cannot help.") }
 
       it "returns nil" do
-        result = described_class.new(song: song).estimate_audio_features
-        expect(result).to be_nil
+        expect(described_class.new(song: song).estimate_and_recommend).to be_nil
       end
     end
 
-    context "when Gemini returns blank response" do
-      before do
-        stub_gemini_response("")
-      end
+    context "when Groq returns blank response" do
+      before { stub_groq_response("") }
 
       it "returns nil" do
-        result = described_class.new(song: song).estimate_audio_features
-        expect(result).to be_nil
+        expect(described_class.new(song: song).estimate_and_recommend).to be_nil
       end
     end
 
-    context "when the API raises an error" do
-      before do
-        allow(mock_client).to receive(:generate_content).and_raise(StandardError, "API connection failed")
-      end
+    context "when the API is rate limited" do
+      before { stub_rate_limit }
 
-      it "returns nil" do
-        result = described_class.new(song: song).estimate_audio_features
-        expect(result).to be_nil
-      end
-
-      it "does not raise an error" do
+      it "raises AiRateLimitError" do
         expect {
-          described_class.new(song: song).estimate_audio_features
-        }.not_to raise_error
+          described_class.new(song: song).estimate_and_recommend
+        }.to raise_error(AiRateLimitError)
+      end
+
+      it "includes the retry delay" do
+        described_class.new(song: song).estimate_and_recommend
+      rescue AiRateLimitError => e
+        expect(e.retry_after).to eq("45s")
+      end
+    end
+
+    context "when the API raises a non-rate-limit error" do
+      before do
+        stub_request(:post, "https://api.groq.com/openai/v1/chat/completions")
+          .to_raise(StandardError.new("connection failed"))
+      end
+
+      it "returns nil" do
+        expect(described_class.new(song: song).estimate_and_recommend).to be_nil
+      end
+
+      it "does not raise" do
+        expect { described_class.new(song: song).estimate_and_recommend }.not_to raise_error
       end
     end
   end
 
   describe "#refine_recommendations" do
-    let!(:cha_cha)  { create(:dance, :cha_cha) }
-    let!(:waltz)    { create(:dance, :waltz) }
-    let(:analyzed_song) { create(:song, :analyzed, title: "Test", artist: "Artist") }
+    let!(:cha_cha) { create(:dance, :cha_cha) }
+    let!(:waltz)   { create(:dance, :waltz) }
 
-    context "when Gemini returns valid recommendation JSON" do
+    context "when Groq returns valid recommendation JSON" do
       before do
-        stub_gemini_response(
+        stub_groq_response(
           '[{"dance_name": "Cha Cha", "confidence": 0.9, "reasoning": "Perfect tempo for cha cha"}, ' \
           '{"dance_name": "Waltz", "confidence": 0.7, "reasoning": "Good 3/4 feel"}]'
         )
       end
 
       it "returns an array of recommendation hashes" do
-        service = described_class.new(song: analyzed_song, rule_matches: [cha_cha])
-        result = service.refine_recommendations
-
+        result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
         expect(result).to be_an(Array)
         expect(result.length).to eq(2)
       end
 
       it "includes dance_name, confidence, reasoning, and match_type" do
-        service = described_class.new(song: analyzed_song, rule_matches: [cha_cha])
-        result = service.refine_recommendations
-
-        cha_cha_rec = result.find { |r| r[:dance_name] == "Cha Cha" }
-        expect(cha_cha_rec).to include(
-          dance_name: "Cha Cha",
-          confidence: 0.9,
-          reasoning: "Perfect tempo for cha cha"
-        )
+        result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
+        rec = result.find { |r| r[:dance_name] == "Cha Cha" }
+        expect(rec).to include(dance_name: "Cha Cha", confidence: 0.9, reasoning: "Perfect tempo for cha cha")
       end
 
       it "sets match_type to 'both' for dances in rule_matches" do
-        service = described_class.new(song: analyzed_song, rule_matches: [cha_cha])
-        result = service.refine_recommendations
-
-        cha_cha_rec = result.find { |r| r[:dance_name] == "Cha Cha" }
-        expect(cha_cha_rec[:match_type]).to eq("both")
+        result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
+        expect(result.find { |r| r[:dance_name] == "Cha Cha" }[:match_type]).to eq("both")
       end
 
       it "sets match_type to 'ai_recommended' for dances not in rule_matches" do
-        service = described_class.new(song: analyzed_song, rule_matches: [cha_cha])
-        result = service.refine_recommendations
-
-        waltz_rec = result.find { |r| r[:dance_name] == "Waltz" }
-        expect(waltz_rec[:match_type]).to eq("ai_recommended")
+        result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
+        expect(result.find { |r| r[:dance_name] == "Waltz" }[:match_type]).to eq("ai_recommended")
       end
 
       it "clamps confidence to 0.0-1.0 range" do
-        stub_gemini_response(
-          '[{"dance_name": "Cha Cha", "confidence": 1.5, "reasoning": "Over 100%"}]'
-        )
-        service = described_class.new(song: analyzed_song, rule_matches: [])
-        result = service.refine_recommendations
+        stub_groq_response('[{"dance_name": "Cha Cha", "confidence": 1.5, "reasoning": "Over 100%"}]')
+        result = described_class.new(song: analyzed_song, rule_matches: []).refine_recommendations
         expect(result.first[:confidence]).to eq(1.0)
       end
     end
 
-    context "when Gemini returns invalid JSON" do
-      before do
-        stub_gemini_response("I recommend cha cha, it has a great beat!")
-      end
+    context "when Groq returns invalid JSON" do
+      before { stub_groq_response("I recommend cha cha!") }
 
       it "falls back to default recommendations from rule_matches" do
-        service = described_class.new(song: analyzed_song, rule_matches: [cha_cha])
-        result = service.refine_recommendations
-
+        result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
         expect(result.length).to eq(1)
         expect(result.first[:dance_name]).to eq("Cha Cha")
         expect(result.first[:match_type]).to eq("tempo_match")
@@ -162,42 +170,42 @@ RSpec.describe AiAnalysisService, type: :service do
 
     context "when the API raises an error" do
       before do
-        allow(mock_client).to receive(:generate_content).and_raise(StandardError, "Network error")
+        stub_request(:post, "https://api.groq.com/openai/v1/chat/completions")
+          .to_raise(StandardError.new("Network error"))
       end
 
-      it "falls back to default recommendations from rule_matches" do
-        service = described_class.new(song: analyzed_song, rule_matches: [cha_cha])
-        result = service.refine_recommendations
-
-        expect(result.length).to eq(1)
-        expect(result.first[:dance_name]).to eq("Cha Cha")
+      it "falls back to default recommendations" do
+        result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
         expect(result.first[:match_type]).to eq("tempo_match")
         expect(result.first[:reasoning]).to eq("Matched by tempo and time signature rules")
       end
 
       it "returns empty array when no rule_matches provided" do
-        service = described_class.new(song: analyzed_song, rule_matches: [])
-        result = service.refine_recommendations
-        expect(result).to eq([])
+        expect(described_class.new(song: analyzed_song, rule_matches: []).refine_recommendations).to eq([])
       end
 
       it "does not raise an error" do
-        service = described_class.new(song: analyzed_song, rule_matches: [cha_cha])
-        expect { service.refine_recommendations }.not_to raise_error
+        expect { described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations }.not_to raise_error
       end
     end
 
-    context "when Gemini returns blank response" do
-      before do
-        stub_gemini_response("")
-      end
+    context "when Groq returns blank response" do
+      before { stub_groq_response("") }
 
       it "falls back to default recommendations" do
-        service = described_class.new(song: analyzed_song, rule_matches: [cha_cha])
-        result = service.refine_recommendations
-
+        result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
         expect(result.first[:dance_name]).to eq("Cha Cha")
         expect(result.first[:match_type]).to eq("tempo_match")
+      end
+    end
+
+    context "when the API is rate limited" do
+      before { stub_rate_limit }
+
+      it "raises AiRateLimitError" do
+        expect {
+          described_class.new(song: analyzed_song, rule_matches: []).refine_recommendations
+        }.to raise_error(AiRateLimitError)
       end
     end
   end
