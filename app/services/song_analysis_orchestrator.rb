@@ -9,7 +9,9 @@ class SongAnalysisOrchestrator
     ActiveRecord::Base.transaction do
       if (spotify_features = SpotifyAudioFeaturesService.new(spotify_id: @song.spotify_id).call)
         apply_audio_features(spotify_features, source: "spotify")
-        recommendations = ai_refine_recommendations
+        refine_result = ai_refine_recommendations
+        @song.update!(genre: refine_result[:genre]) if refine_result[:genre].present?
+        recommendations = refine_result[:recommendations]
       else
         recommendations = ai_estimate_and_recommend
       end
@@ -54,6 +56,7 @@ class SongAnalysisOrchestrator
       tempo: result[:audio_features][:tempo],
       time_signature: result[:audio_features][:time_signature],
       energy: result[:audio_features][:energy],
+      genre: result[:audio_features][:genre],
       audio_features_source: "ai_estimated"
     )
 

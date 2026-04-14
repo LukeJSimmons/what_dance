@@ -11,6 +11,7 @@ end
 class AiAnalysisService
   MODEL = "llama-3.3-70b-versatile"
   GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+  LATIN_GENRES = %w[latin salsa bachata cumbia merengue flamenco reggaeton bolero mambo tango].freeze
 
   def initialize(song:, rule_matches: [])
     @song = song
@@ -26,7 +27,16 @@ class AiAnalysisService
   def estimate_and_recommend
     prompt = build_combined_prompt
     response = call_groq(prompt, system: combined_system_prompt)
-    parse_combined_response(response)
+    result = parse_combined_response(response)
+    if result && result[:audio_features][:time_signature] == 4
+      ai_genre = result[:audio_features][:genre]
+      if latin_genre?(ai_genre)
+        Rails.logger.info "Skipping 3/4 gate for \"#{@song.title}\" — Latin genre (#{ai_genre})"
+      else
+        result = gate_time_signature(result)
+      end
+    end
+    result
   rescue AiRateLimitError
     raise
   rescue StandardError => e
@@ -94,7 +104,8 @@ class AiAnalysisService
           "time_signature_reasoning": "<one sentence explaining why this song is 3/4 or 4/4>",
           "tempo": <number>,
           "time_signature": <integer>,
-          "energy": <float 0.0-1.0>
+          "energy": <float 0.0-1.0>,
+          "genre": "<primary music genre as a short lowercase string, e.g. 'latin pop', 'jazz', 'rock', 'r&b', 'country'>"
         },
         "recommendations": [
           {"dance_name": "<name>", "confidence": <0.0-1.0>, "reasoning": "<brief explanation>", "double_time": <boolean>}
@@ -153,7 +164,8 @@ class AiAnalysisService
       audio_features: {
         tempo: features["tempo"].to_f,
         time_signature: features["time_signature"].to_i,
-        energy: features["energy"].to_f
+        energy: features["energy"].to_f,
+        genre: features["genre"].presence
       },
       recommendations: parse_recommendations_array(json["recommendations"] || [])
     }
@@ -179,13 +191,11 @@ class AiAnalysisService
       If a song's tempo is roughly half a dance's BPM range, dancers can step at double time.
       Set "double_time": true when a dance only works via double timing.
 
-      For example:
-      - A Latin pop song might suit salsa or bachata even if the tempo is borderline
-      - A jazz standard might suit foxtrot even at a slightly fast tempo
-      - A song's energy level matters — a low-energy song at cha cha tempo might be better for rumba
-
-      Respond ONLY with valid JSON array in this format, no other text:
-      [{"dance_name": "<name>", "confidence": <0.0-1.0>, "reasoning": "<brief explanation>", "double_time": <boolean>}]
+      Respond ONLY with valid JSON object in this format, no other text:
+      {
+        "genre": "<primary music genre as a short lowercase string, e.g. 'latin pop', 'jazz', 'rock', 'r&b', 'country'>",
+        "recommendations": [{"dance_name": "<name>", "confidence": <0.0-1.0>, "reasoning": "<brief explanation>", "double_time": <boolean>}]
+      }
 
       Include:
       1. All dances from the rule matches that are genuinely good fits (confidence 0.6+)
@@ -223,11 +233,92 @@ class AiAnalysisService
   def parse_refinement_response(response)
     return default_recommendations if response.blank?
 
-    dances_data = JSON.parse(response)
-    parse_recommendations_array(dances_data)
+    json = JSON.parse(response)
+    genre = json["genre"].presence
+    recommendations = parse_recommendations_array(json["recommendations"] || [])
+    { genre: genre, recommendations: recommendations }
   rescue JSON::ParserError => e
     Rails.logger.error "Failed to parse AI refinement response: #{e.message}"
     default_recommendations
+  end
+
+  # --- Time signature gate (4/4 verification) ---
+
+  def gate_time_signature(result)
+    gate_response = call_groq(build_time_sig_gate_prompt, system: time_sig_gate_system_prompt)
+    corrected_sig = JSON.parse(gate_response)["time_signature"].to_i
+    return result unless corrected_sig == 3
+
+    Rails.logger.info "Time signature gate corrected \"#{@song.title}\" from 4/4 to 3/4"
+    result[:audio_features][:time_signature] = 3
+
+    recs_response = call_groq(
+      build_three_four_recommendation_prompt(result[:audio_features]),
+      system: three_four_recommendation_system_prompt
+    )
+    new_recs = parse_recommendations_array(JSON.parse(recs_response)["recommendations"] || [])
+    result.merge(recommendations: new_recs)
+  rescue AiRateLimitError
+    raise
+  rescue StandardError => e
+    Rails.logger.warn "Time signature gate failed, keeping 4/4 result: #{e.message}"
+    result
+  end
+
+  def time_sig_gate_system_prompt
+    <<~PROMPT
+      You are a music theory specialist. Your only task: determine if a song is in 3/4 waltz time.
+
+      Respond ONLY with valid JSON: {"time_signature": 3, "reasoning": "<one sentence>"} or {"time_signature": 4, "reasoning": "<one sentence>"}
+
+      Challenge the 4/4 assumption. These songs are commonly misclassified as 4/4 but are actually 3/4:
+      - "Lose Control" by Teddy Swims — slow, swaying waltz
+      - "Moon River" — clear ONE-two-three lilt
+      - "My Favorite Things" — unmistakable triple meter
+      - "Can't Help Falling in Love" by Elvis Presley
+
+      If the song you're checking has that same gentle swaying triple feel, output 3.
+      Only output 4 if you are certain it is truly 4/4.
+    PROMPT
+  end
+
+  def build_time_sig_gate_prompt
+    <<~PROMPT
+      A previous analysis classified "#{@song.title}" by #{@song.artist} (#{@song.genre || 'genre unknown'}) as 4/4 time.
+
+      Challenge this. Does this song actually have a 3/4 waltz feel — a slow, swaying ONE-two-three on every bar?
+      Think carefully before confirming 4/4.
+    PROMPT
+  end
+
+  def three_four_recommendation_system_prompt
+    <<~PROMPT
+      You are an expert dance instructor. A song has been confirmed as 3/4 waltz time.
+      Recommend partner dances from the provided 3/4 dance list that best suit this song.
+      Consider tempo, energy, genre, and style.
+
+      Respond ONLY with valid JSON: {"recommendations": [{"dance_name": "<name>", "confidence": <0.0-1.0>, "reasoning": "<brief explanation>", "double_time": false}]}
+
+      Order by confidence descending. Maximum 8 dances.
+    PROMPT
+  end
+
+  def build_three_four_recommendation_prompt(audio_features)
+    three_four_dances = Dance.where(time_signature: 3).map { |d|
+      "#{d.name} (#{d.categories.join(', ')}): #{d.min_tempo}-#{d.max_tempo} BPM"
+    }.join("\n")
+
+    <<~PROMPT
+      Song: "#{@song.title}" by #{@song.artist}
+      Album: #{@song.album || 'Unknown'}
+      Tempo: #{audio_features[:tempo]} BPM
+      Time Signature: 3/4 (confirmed)
+      Energy: #{audio_features[:energy]}
+      Genre: #{@song.genre || 'Unknown'}
+
+      Available 3/4 dances:
+      #{three_four_dances}
+    PROMPT
   end
 
   def parse_recommendations_array(dances_data)
@@ -250,8 +341,13 @@ class AiAnalysisService
     end
   end
 
+  def latin_genre?(genre = @song.genre)
+    return false unless genre.present?
+    LATIN_GENRES.any? { |g| genre.downcase.include?(g) }
+  end
+
   def default_recommendations
-    @rule_matches.map do |dance|
+    recs = @rule_matches.map do |dance|
       {
         dance_name: dance.name,
         confidence: 0.5,
@@ -259,5 +355,6 @@ class AiAnalysisService
         match_type: "tempo_match"
       }
     end
+    { genre: nil, recommendations: recs }
   end
 end

@@ -10,9 +10,10 @@ RSpec.describe SongAnalysisOrchestrator, type: :service do
   before do
     allow(AiAnalysisService).to receive(:new).and_return(mock_ai_service)
     allow(SpotifyAudioFeaturesService).to receive(:new).and_return(mock_spotify_service)
-    allow(mock_ai_service).to receive(:refine_recommendations).and_return([
-      { dance_name: "Cha Cha", confidence: 0.9, reasoning: "Great tempo", match_type: "both" }
-    ])
+    allow(mock_ai_service).to receive(:refine_recommendations).and_return({
+      genre: "pop",
+      recommendations: [{ dance_name: "Cha Cha", confidence: 0.9, reasoning: "Great tempo", match_type: "both" }]
+    })
   end
 
   describe "#call" do
@@ -45,9 +46,10 @@ RSpec.describe SongAnalysisOrchestrator, type: :service do
           time_signature: 4,
           energy: 0.8
         })
-        allow(mock_ai_service).to receive(:refine_recommendations).and_return([
-          { dance_name: "Cha Cha", confidence: 0.9, reasoning: "Good tempo", match_type: "both" }
-        ])
+        allow(mock_ai_service).to receive(:refine_recommendations).and_return({
+          genre: "latin pop",
+          recommendations: [{ dance_name: "Cha Cha", confidence: 0.9, reasoning: "Good tempo", match_type: "both" }]
+        })
       end
 
       it "updates song with Spotify audio features" do
@@ -85,6 +87,11 @@ RSpec.describe SongAnalysisOrchestrator, type: :service do
         expect(mock_ai_service).not_to receive(:estimate_and_recommend)
         described_class.new(song: song).call
       end
+
+      it "saves the AI-returned genre on the song" do
+        described_class.new(song: song).call
+        expect(song.reload.genre).to eq("latin pop")
+      end
     end
 
     context "full pipeline with AI fallback when Spotify fails" do
@@ -93,7 +100,7 @@ RSpec.describe SongAnalysisOrchestrator, type: :service do
       before do
         allow(mock_spotify_service).to receive(:call).and_return(nil)
         allow(mock_ai_service).to receive(:estimate_and_recommend).and_return({
-          audio_features: { tempo: 118.0, time_signature: 4, energy: 0.6 },
+          audio_features: { tempo: 118.0, time_signature: 4, energy: 0.6, genre: "pop" },
           recommendations: [
             { dance_name: "Cha Cha", confidence: 0.7, reasoning: "AI estimated", match_type: "ai_recommended" }
           ]
@@ -125,6 +132,11 @@ RSpec.describe SongAnalysisOrchestrator, type: :service do
           described_class.new(song: song).call
         }.to change(SongDance, :count).by(1)
       end
+
+      it "saves the AI-returned genre on the song" do
+        described_class.new(song: song).call
+        expect(song.reload.genre).to eq("pop")
+      end
     end
 
     context "when all sources fail" do
@@ -155,9 +167,10 @@ RSpec.describe SongAnalysisOrchestrator, type: :service do
         allow(mock_spotify_service).to receive(:call).and_return({
           tempo: 90.0, time_signature: 4, energy: 0.7
         })
-        allow(mock_ai_service).to receive(:refine_recommendations).and_return([
-          { dance_name: "Salsa", confidence: 0.75, reasoning: "Works at double time ~180 BPM", match_type: "double_time" }
-        ])
+        allow(mock_ai_service).to receive(:refine_recommendations).and_return({
+          genre: "latin pop",
+          recommendations: [{ dance_name: "Salsa", confidence: 0.75, reasoning: "Works at double time ~180 BPM", match_type: "double_time" }]
+        })
       end
 
       it "creates a SongDance record for the double-time dance" do
@@ -179,9 +192,10 @@ RSpec.describe SongAnalysisOrchestrator, type: :service do
         allow(mock_spotify_service).to receive(:call).and_return({
           tempo: 120.0, time_signature: 4, energy: 0.8
         })
-        allow(mock_ai_service).to receive(:refine_recommendations).and_return([
-          { dance_name: "NonexistentDance", confidence: 0.9, reasoning: "Made up dance", match_type: "ai_recommended" }
-        ])
+        allow(mock_ai_service).to receive(:refine_recommendations).and_return({
+          genre: nil,
+          recommendations: [{ dance_name: "NonexistentDance", confidence: 0.9, reasoning: "Made up dance", match_type: "ai_recommended" }]
+        })
       end
 
       it "skips creating SongDance for nonexistent dances" do
@@ -203,9 +217,10 @@ RSpec.describe SongAnalysisOrchestrator, type: :service do
         allow(mock_spotify_service).to receive(:call).and_return({
           tempo: 120.0, time_signature: 4, energy: 0.8
         })
-        allow(mock_ai_service).to receive(:refine_recommendations).and_return([
-          { dance_name: "Cha Cha", confidence: 0.9, reasoning: "Good tempo", match_type: "both" }
-        ])
+        allow(mock_ai_service).to receive(:refine_recommendations).and_return({
+          genre: "pop",
+          recommendations: [{ dance_name: "Cha Cha", confidence: 0.9, reasoning: "Good tempo", match_type: "both" }]
+        })
       end
 
       it "does not duplicate SongDance records on re-analysis" do

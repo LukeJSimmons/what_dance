@@ -11,6 +11,9 @@
       <h1 class="text-3xl font-bold text-gray-900"><%= @song.title %></h1>
       <p class="text-xl text-gray-600 mt-1"><%= @song.artist %></p>
       <p class="text-gray-400 mt-1"><%= @song.album %></p>
+      <% if @song.genre %>
+        <p class="text-sm text-gray-500 mt-1"><%= @song.genre.titleize %></p>
+      <% end %>
 
       <% if @song.tempo %>
         <div class="flex gap-4 mt-4 flex-wrap">

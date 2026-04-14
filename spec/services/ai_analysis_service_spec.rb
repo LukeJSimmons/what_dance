@@ -25,7 +25,7 @@ RSpec.describe AiAnalysisService, type: :service do
   describe "#estimate_and_recommend" do
     let(:valid_response) do
       JSON.generate({
-        audio_features: { tempo: 103.5, time_signature: 4, energy: 0.87 },
+        audio_features: { tempo: 103.5, time_signature: 4, energy: 0.87, genre: "funk" },
         recommendations: [
           { dance_name: "Rumba", confidence: 0.88, reasoning: "Great tempo for rumba" },
           { dance_name: "West Coast Swing", confidence: 0.75, reasoning: "Funky groove" }
@@ -42,6 +42,11 @@ RSpec.describe AiAnalysisService, type: :service do
         expect(result[:audio_features][:tempo]).to eq(103.5)
         expect(result[:audio_features][:time_signature]).to eq(4)
         expect(result[:audio_features][:energy]).to eq(0.87)
+      end
+
+      it "returns the AI genre in audio_features" do
+        result = described_class.new(song: song).estimate_and_recommend
+        expect(result[:audio_features][:genre]).to eq("funk")
       end
 
       it "returns recommendations as an array" do
@@ -122,6 +127,51 @@ RSpec.describe AiAnalysisService, type: :service do
         expect { described_class.new(song: song).estimate_and_recommend }.not_to raise_error
       end
     end
+
+    context "when the song has a Latin genre" do
+      let(:latin_song) { create(:song, title: "La Luna y Carmela", artist: "Los Del Rio", genre: "latin pop") }
+      let(:latin_4_4_response) do
+        JSON.generate({
+          audio_features: { tempo: 90.0, time_signature: 4, energy: 0.75, genre: "latin pop" },
+          recommendations: [
+            { dance_name: "Salsa", confidence: 0.85, reasoning: "Latin groove", double_time: false }
+          ]
+        })
+      end
+
+      it "skips the 3/4 gate and makes only one API request" do
+        stub = stub_groq_response(latin_4_4_response)
+        described_class.new(song: latin_song).estimate_and_recommend
+        expect(stub).to have_been_requested.once
+      end
+
+      it "retains the 4/4 time signature without a second gate check" do
+        stub_groq_response(latin_4_4_response)
+        result = described_class.new(song: latin_song).estimate_and_recommend
+        expect(result[:audio_features][:time_signature]).to eq(4)
+      end
+
+      it "skips the gate for latin sub-genres like 'tropical latin'" do
+        stub = stub_groq_response(latin_4_4_response)
+        tropical_song = create(:song, genre: "tropical latin")
+        described_class.new(song: tropical_song).estimate_and_recommend
+        expect(stub).to have_been_requested.once
+      end
+
+      it "still runs the gate for non-Latin genres" do
+        non_latin_response = JSON.generate({
+          audio_features: { tempo: 90.0, time_signature: 4, energy: 0.75, genre: "pop" },
+          recommendations: [
+            { dance_name: "Rumba", confidence: 0.8, reasoning: "Good fit", double_time: false }
+          ]
+        })
+        non_latin_song = create(:song, genre: "pop")
+        stub = stub_groq_response(non_latin_response)
+        # Gate makes a second Groq call; two total requests expected
+        described_class.new(song: non_latin_song).estimate_and_recommend
+        expect(stub).to have_been_requested.twice
+      end
+    end
   end
 
   describe "#refine_recommendations" do
@@ -130,46 +180,65 @@ RSpec.describe AiAnalysisService, type: :service do
 
     context "when Groq returns valid recommendation JSON" do
       before do
-        stub_groq_response(
-          '[{"dance_name": "Cha Cha", "confidence": 0.9, "reasoning": "Perfect tempo for cha cha"}, ' \
-          '{"dance_name": "Waltz", "confidence": 0.7, "reasoning": "Good 3/4 feel"}]'
-        )
+        stub_groq_response(JSON.generate({
+          genre: "latin pop",
+          recommendations: [
+            { dance_name: "Cha Cha", confidence: 0.9, reasoning: "Perfect tempo for cha cha", double_time: false },
+            { dance_name: "Waltz", confidence: 0.7, reasoning: "Good 3/4 feel", double_time: false }
+          ]
+        }))
       end
 
-      it "returns an array of recommendation hashes" do
+      it "returns a hash with :genre and :recommendations keys" do
         result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
-        expect(result).to be_an(Array)
-        expect(result.length).to eq(2)
+        expect(result).to include(:genre, :recommendations)
+      end
+
+      it "returns the AI genre" do
+        result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
+        expect(result[:genre]).to eq("latin pop")
+      end
+
+      it "returns recommendations as an array" do
+        result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
+        expect(result[:recommendations]).to be_an(Array)
+        expect(result[:recommendations].length).to eq(2)
       end
 
       it "includes dance_name, confidence, reasoning, and match_type" do
         result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
-        rec = result.find { |r| r[:dance_name] == "Cha Cha" }
+        rec = result[:recommendations].find { |r| r[:dance_name] == "Cha Cha" }
         expect(rec).to include(dance_name: "Cha Cha", confidence: 0.9, reasoning: "Perfect tempo for cha cha")
       end
 
       it "sets match_type to 'both' for dances in rule_matches" do
         result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
-        expect(result.find { |r| r[:dance_name] == "Cha Cha" }[:match_type]).to eq("both")
+        expect(result[:recommendations].find { |r| r[:dance_name] == "Cha Cha" }[:match_type]).to eq("both")
       end
 
       it "sets match_type to 'ai_recommended' for dances not in rule_matches" do
         result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
-        expect(result.find { |r| r[:dance_name] == "Waltz" }[:match_type]).to eq("ai_recommended")
+        expect(result[:recommendations].find { |r| r[:dance_name] == "Waltz" }[:match_type]).to eq("ai_recommended")
       end
 
       it "sets match_type to 'double_time' when AI returns double_time true" do
-        stub_groq_response(
-          '[{"dance_name": "Cha Cha", "confidence": 0.85, "reasoning": "Double timed", "double_time": true}]'
-        )
+        stub_groq_response(JSON.generate({
+          genre: "salsa",
+          recommendations: [
+            { dance_name: "Cha Cha", confidence: 0.85, reasoning: "Double timed", double_time: true }
+          ]
+        }))
         result = described_class.new(song: analyzed_song, rule_matches: []).refine_recommendations
-        expect(result.first[:match_type]).to eq("double_time")
+        expect(result[:recommendations].first[:match_type]).to eq("double_time")
       end
 
       it "clamps confidence to 0.0-1.0 range" do
-        stub_groq_response('[{"dance_name": "Cha Cha", "confidence": 1.5, "reasoning": "Over 100%"}]')
+        stub_groq_response(JSON.generate({
+          genre: "pop",
+          recommendations: [{ dance_name: "Cha Cha", confidence: 1.5, reasoning: "Over 100%", double_time: false }]
+        }))
         result = described_class.new(song: analyzed_song, rule_matches: []).refine_recommendations
-        expect(result.first[:confidence]).to eq(1.0)
+        expect(result[:recommendations].first[:confidence]).to eq(1.0)
       end
     end
 
@@ -178,10 +247,15 @@ RSpec.describe AiAnalysisService, type: :service do
 
       it "falls back to default recommendations from rule_matches" do
         result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
-        expect(result.length).to eq(1)
-        expect(result.first[:dance_name]).to eq("Cha Cha")
-        expect(result.first[:match_type]).to eq("tempo_match")
-        expect(result.first[:confidence]).to eq(0.5)
+        expect(result[:recommendations].length).to eq(1)
+        expect(result[:recommendations].first[:dance_name]).to eq("Cha Cha")
+        expect(result[:recommendations].first[:match_type]).to eq("tempo_match")
+        expect(result[:recommendations].first[:confidence]).to eq(0.5)
+      end
+
+      it "returns nil genre in fallback" do
+        result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
+        expect(result[:genre]).to be_nil
       end
     end
 
@@ -193,12 +267,13 @@ RSpec.describe AiAnalysisService, type: :service do
 
       it "falls back to default recommendations" do
         result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
-        expect(result.first[:match_type]).to eq("tempo_match")
-        expect(result.first[:reasoning]).to eq("Matched by tempo and time signature rules")
+        expect(result[:recommendations].first[:match_type]).to eq("tempo_match")
+        expect(result[:recommendations].first[:reasoning]).to eq("Matched by tempo and time signature rules")
       end
 
-      it "returns empty array when no rule_matches provided" do
-        expect(described_class.new(song: analyzed_song, rule_matches: []).refine_recommendations).to eq([])
+      it "returns empty recommendations when no rule_matches provided" do
+        result = described_class.new(song: analyzed_song, rule_matches: []).refine_recommendations
+        expect(result[:recommendations]).to eq([])
       end
 
       it "does not raise an error" do
@@ -211,8 +286,8 @@ RSpec.describe AiAnalysisService, type: :service do
 
       it "falls back to default recommendations" do
         result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
-        expect(result.first[:dance_name]).to eq("Cha Cha")
-        expect(result.first[:match_type]).to eq("tempo_match")
+        expect(result[:recommendations].first[:dance_name]).to eq("Cha Cha")
+        expect(result[:recommendations].first[:match_type]).to eq("tempo_match")
       end
     end
 
