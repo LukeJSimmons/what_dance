@@ -147,6 +147,31 @@ RSpec.describe SongAnalysisOrchestrator, type: :service do
       end
     end
 
+    context "when AI recommends a double-time dance" do
+      let(:song) { create(:song) }
+      let!(:salsa) { create(:dance, name: "Salsa", min_tempo: 160, max_tempo: 220, time_signature: "4/4", time_signature_beats: 4) }
+
+      before do
+        allow(mock_spotify_service).to receive(:call).and_return({
+          tempo: 90.0, time_signature: 4, energy: 0.7
+        })
+        allow(mock_ai_service).to receive(:refine_recommendations).and_return([
+          { dance_name: "Salsa", confidence: 0.75, reasoning: "Works at double time ~180 BPM", match_type: "double_time" }
+        ])
+      end
+
+      it "creates a SongDance record for the double-time dance" do
+        expect {
+          described_class.new(song: song).call
+        }.to change(SongDance, :count).by(1)
+      end
+
+      it "stores match_type as 'double_time' on the SongDance" do
+        described_class.new(song: song).call
+        expect(song.song_dances.first.match_type).to eq("double_time")
+      end
+    end
+
     context "when AI recommendation contains a dance not in the database" do
       let(:song) { create(:song) }
 

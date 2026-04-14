@@ -1,5 +1,5 @@
 class SongDance < ApplicationRecord
-  MATCH_TYPES = %w[tempo_match ai_recommended both].freeze
+  MATCH_TYPES = %w[tempo_match ai_recommended both double_time].freeze
 
   belongs_to :song
   belongs_to :dance

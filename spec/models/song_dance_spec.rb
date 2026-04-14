@@ -24,6 +24,10 @@ RSpec.describe SongDance, type: :model do
       expect(build(:song_dance, match_type: "both")).to be_valid
     end
 
+    it "is valid with match_type 'double_time'" do
+      expect(build(:song_dance, match_type: "double_time")).to be_valid
+    end
+
     it "validates uniqueness of dance_id scoped to song_id" do
       song = create(:song)
       dance = create(:dance)

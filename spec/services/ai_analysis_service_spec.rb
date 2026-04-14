@@ -56,7 +56,16 @@ RSpec.describe AiAnalysisService, type: :service do
 
         expect(result[:recommendations].map { |r| r[:match_type] }).to all(eq("ai_recommended"))
       end
-
+      it "sets match_type to 'double_time' when AI returns double_time true" do
+        stub_groq_response(JSON.generate({
+          audio_features: { tempo: 90.0, time_signature: 4, energy: 0.8 },
+          recommendations: [
+            { dance_name: "Salsa", confidence: 0.75, reasoning: "Works double timed at 180 BPM", double_time: true }
+          ]
+        }))
+        result = described_class.new(song: song).estimate_and_recommend
+        expect(result[:recommendations].first[:match_type]).to eq("double_time")
+      end
       it "clamps confidence to 0.0-1.0" do
         stub_groq_response(JSON.generate({
           audio_features: { tempo: 100.0, time_signature: 4, energy: 0.5 },
@@ -147,6 +156,14 @@ RSpec.describe AiAnalysisService, type: :service do
       it "sets match_type to 'ai_recommended' for dances not in rule_matches" do
         result = described_class.new(song: analyzed_song, rule_matches: [cha_cha]).refine_recommendations
         expect(result.find { |r| r[:dance_name] == "Waltz" }[:match_type]).to eq("ai_recommended")
+      end
+
+      it "sets match_type to 'double_time' when AI returns double_time true" do
+        stub_groq_response(
+          '[{"dance_name": "Cha Cha", "confidence": 0.85, "reasoning": "Double timed", "double_time": true}]'
+        )
+        result = described_class.new(song: analyzed_song, rule_matches: []).refine_recommendations
+        expect(result.first[:match_type]).to eq("double_time")
       end
 
       it "clamps confidence to 0.0-1.0 range" do
