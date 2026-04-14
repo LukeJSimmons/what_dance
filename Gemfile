@@ -48,8 +48,8 @@ gem "devise"
 # Spotify API
 gem "rspotify"
 
-# Google Gemini API
-gem "gemini-ai"
+# HTTP client (used by AiAnalysisService for Groq API)
+gem "faraday"
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
