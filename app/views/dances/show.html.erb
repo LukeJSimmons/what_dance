@@ -1,0 +1,53 @@
+<div class="mb-6">
+  <%= link_to "&larr; All Dances".html_safe, dances_path, class: "text-indigo-600 hover:text-indigo-800" %>
+</div>
+
+<div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+  <h1 class="text-3xl font-bold text-gray-900"><%= @dance.name %></h1>
+
+  <div class="flex gap-2 mt-3">
+    <% @dance.categories.each do |cat| %>
+      <span class="px-3 py-1 text-sm rounded-full font-medium
+        <%= case cat
+            when 'smooth' then 'bg-blue-100 text-blue-700'
+            when 'rhythm' then 'bg-red-100 text-red-700'
+            when 'swing' then 'bg-yellow-100 text-yellow-700'
+            when 'latin' then 'bg-orange-100 text-orange-700'
+            when 'social' then 'bg-green-100 text-green-700'
+            end %>">
+        <%= cat.capitalize %>
+      </span>
+    <% end %>
+  </div>
+
+  <div class="flex gap-4 mt-4">
+    <span class="px-3 py-1 rounded-full text-sm font-medium bg-indigo-100 text-indigo-800">
+      <%= @dance.time_signature %> time
+    </span>
+    <span class="px-3 py-1 rounded-full text-sm font-medium bg-purple-100 text-purple-800">
+      <%= @dance.min_tempo %>–<%= @dance.max_tempo %> BPM
+    </span>
+  </div>
+
+  <% if @dance.description.present? %>
+    <p class="text-gray-600 mt-4"><%= @dance.description %></p>
+  <% end %>
+</div>
+
+<% if @recent_songs.any? %>
+  <h2 class="text-xl font-semibold text-gray-900 mb-4">Songs that match this dance</h2>
+
+  <div class="space-y-2">
+    <% @recent_songs.each do |song| %>
+      <%= link_to song_path(song), class: "flex items-center gap-4 p-3 bg-white rounded-lg border border-gray-200 hover:border-indigo-400 hover:shadow-md transition" do %>
+        <% if song.album_art_url %>
+          <img src="<%= song.album_art_url %>" alt="" class="w-10 h-10 rounded">
+        <% end %>
+        <div>
+          <p class="font-medium text-gray-900"><%= song.title %></p>
+          <p class="text-sm text-gray-500"><%= song.artist %></p>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

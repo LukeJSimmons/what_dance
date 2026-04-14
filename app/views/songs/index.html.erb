@@ -1,0 +1,26 @@
+<div class="text-center mb-8">
+  <h1 class="text-4xl font-bold text-gray-900 mb-2">What Dance?</h1>
+  <p class="text-lg text-gray-600">Find which dances match any song</p>
+</div>
+
+<div class="max-w-2xl mx-auto" data-controller="search">
+  <div class="relative">
+    <input
+      type="text"
+      data-search-target="input"
+      data-action="input->search#perform"
+      placeholder="Search for a song..."
+      class="w-full px-6 py-4 text-lg border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+      autofocus
+    >
+    <div data-search-target="spinner" class="hidden absolute right-4 top-1/2 -translate-y-1/2">
+      <svg class="animate-spin h-6 w-6 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+      </svg>
+    </div>
+  </div>
+
+  <div id="search-results" data-search-target="results" class="mt-4">
+  </div>
+</div>

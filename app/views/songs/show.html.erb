@@ -1,0 +1,104 @@
+<div class="mb-8">
+  <%= link_to "&larr; Search another song".html_safe, root_path, class: "text-indigo-600 hover:text-indigo-800" %>
+</div>
+
+<div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+  <div class="flex items-start gap-6">
+    <% if @song.album_art_url %>
+      <img src="<%= @song.album_art_url %>" alt="" class="w-32 h-32 rounded-xl shadow">
+    <% end %>
+    <div class="flex-1">
+      <h1 class="text-3xl font-bold text-gray-900"><%= @song.title %></h1>
+      <p class="text-xl text-gray-600 mt-1"><%= @song.artist %></p>
+      <p class="text-gray-400 mt-1"><%= @song.album %></p>
+
+      <% if @song.tempo %>
+        <div class="flex gap-4 mt-4 flex-wrap">
+          <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-indigo-100 text-indigo-800">
+            <%= @song.tempo.round %> BPM
+          </span>
+          <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-purple-100 text-purple-800">
+            <%= @song.time_signature %>/4 time
+          </span>
+          <% if @song.energy %>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-amber-100 text-amber-800">
+              Energy: <%= (@song.energy * 100).round %>%
+            </span>
+          <% end %>
+          <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium
+            <%= @song.audio_features_source == 'spotify' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800' %>">
+            <%= @song.audio_features_source == 'spotify' ? 'Spotify Data' : 'AI Estimated' %>
+          </span>
+        </div>
+      <% end %>
+
+      <% if @song.spotify_url %>
+        <%= link_to "Open in Spotify", @song.spotify_url, target: "_blank", rel: "noopener",
+            class: "inline-flex items-center gap-2 mt-4 text-green-600 hover:text-green-800" %>
+      <% end %>
+    </div>
+  </div>
+</div>
+
+<% if @song_dances.any? %>
+  <h2 class="text-2xl font-bold text-gray-900 mb-4">Recommended Dances</h2>
+
+  <div class="space-y-3">
+    <% @song_dances.each do |song_dance| %>
+      <div class="bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <%= link_to dance_path(song_dance.dance), class: "text-lg font-semibold text-gray-900 hover:text-indigo-600" do %>
+              <%= song_dance.dance.name %>
+            <% end %>
+            <div class="flex gap-1">
+              <% song_dance.dance.categories.each do |cat| %>
+                <span class="px-2 py-0.5 text-xs rounded-full font-medium
+                  <%= case cat
+                      when 'smooth' then 'bg-blue-100 text-blue-700'
+                      when 'rhythm' then 'bg-red-100 text-red-700'
+                      when 'swing' then 'bg-yellow-100 text-yellow-700'
+                      when 'latin' then 'bg-orange-100 text-orange-700'
+                      when 'social' then 'bg-green-100 text-green-700'
+                      end %>">
+                  <%= cat.capitalize %>
+                </span>
+              <% end %>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <% confidence_pct = (song_dance.confidence * 100).round %>
+            <div class="w-24 bg-gray-200 rounded-full h-2">
+              <div class="h-2 rounded-full <%= confidence_pct >= 70 ? 'bg-green-500' : confidence_pct >= 40 ? 'bg-yellow-500' : 'bg-red-500' %>"
+                   style="width: <%= confidence_pct %>%"></div>
+            </div>
+            <span class="text-sm text-gray-500 w-10 text-right"><%= confidence_pct %>%</span>
+
+            <span class="px-2 py-0.5 text-xs rounded font-medium
+              <%= case song_dance.match_type
+                  when 'both' then 'bg-green-100 text-green-700'
+                  when 'tempo_match' then 'bg-blue-100 text-blue-700'
+                  when 'ai_recommended' then 'bg-purple-100 text-purple-700'
+                  end %>">
+              <%= case song_dance.match_type
+                  when 'both' then 'Tempo + AI'
+                  when 'tempo_match' then 'Tempo Match'
+                  when 'ai_recommended' then 'AI Pick'
+                  end %>
+            </span>
+          </div>
+        </div>
+
+        <% if song_dance.reasoning.present? %>
+          <p class="text-sm text-gray-500 mt-2"><%= song_dance.reasoning %></p>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+<% else %>
+  <div class="text-center py-12 text-gray-500">
+    <p class="text-lg">No dance matches found for this song.</p>
+    <p class="mt-2">This could happen if the song's tempo or time signature couldn't be determined.</p>
+  </div>
+<% end %>
