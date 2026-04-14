@@ -48,8 +48,8 @@ gem "devise"
 # Spotify API
 gem "rspotify"
 
-# Anthropic Claude API
-gem "anthropic"
+# Google Gemini API
+gem "gemini-ai"
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem

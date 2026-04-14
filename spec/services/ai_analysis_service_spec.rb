@@ -2,24 +2,25 @@ require "rails_helper"
 
 RSpec.describe AiAnalysisService, type: :service do
   let(:song) { create(:song, title: "Thriller", artist: "Michael Jackson", album: "Thriller") }
-  let(:mock_client) { instance_double(Anthropic::Client) }
-  let(:mock_messages) { double("messages") }
+  let(:mock_client) { double("Gemini") }
 
   before do
-    allow(Anthropic::Client).to receive(:new).and_return(mock_client)
-    allow(mock_client).to receive(:messages).and_return(mock_messages)
+    allow(Gemini).to receive(:new).and_return(mock_client)
   end
 
-  def stub_claude_response(text)
-    response_content = double("content", text: text)
-    response = double("response", content: [response_content])
-    allow(mock_messages).to receive(:create).and_return(response)
+  def stub_gemini_response(text)
+    response = {
+      "candidates" => [
+        { "content" => { "parts" => [{ "text" => text }] } }
+      ]
+    }
+    allow(mock_client).to receive(:generate_content).and_return(response)
   end
 
   describe "#estimate_audio_features" do
-    context "when Claude returns valid JSON" do
+    context "when Gemini returns valid JSON" do
       before do
-        stub_claude_response('{"tempo": 118.5, "time_signature": 4, "energy": 0.8}')
+        stub_gemini_response('{"tempo": 118.5, "time_signature": 4, "energy": 0.8}')
       end
 
       it "returns a hash with tempo, time_signature, and energy" do
@@ -33,7 +34,7 @@ RSpec.describe AiAnalysisService, type: :service do
       end
 
       it "converts tempo to float" do
-        stub_claude_response('{"tempo": 120, "time_signature": 4, "energy": 0.7}')
+        stub_gemini_response('{"tempo": 120, "time_signature": 4, "energy": 0.7}')
         result = described_class.new(song: song).estimate_audio_features
         expect(result[:tempo]).to be_a(Float)
       end
@@ -44,9 +45,9 @@ RSpec.describe AiAnalysisService, type: :service do
       end
     end
 
-    context "when Claude returns invalid JSON" do
+    context "when Gemini returns invalid JSON" do
       before do
-        stub_claude_response("Sorry, I cannot determine this.")
+        stub_gemini_response("Sorry, I cannot determine this.")
       end
 
       it "returns nil" do
@@ -55,9 +56,9 @@ RSpec.describe AiAnalysisService, type: :service do
       end
     end
 
-    context "when Claude returns blank response" do
+    context "when Gemini returns blank response" do
       before do
-        stub_claude_response("")
+        stub_gemini_response("")
       end
 
       it "returns nil" do
@@ -68,7 +69,7 @@ RSpec.describe AiAnalysisService, type: :service do
 
     context "when the API raises an error" do
       before do
-        allow(mock_messages).to receive(:create).and_raise(StandardError, "API connection failed")
+        allow(mock_client).to receive(:generate_content).and_raise(StandardError, "API connection failed")
       end
 
       it "returns nil" do
@@ -89,9 +90,9 @@ RSpec.describe AiAnalysisService, type: :service do
     let!(:waltz)    { create(:dance, :waltz) }
     let(:analyzed_song) { create(:song, :analyzed, title: "Test", artist: "Artist") }
 
-    context "when Claude returns valid recommendation JSON" do
+    context "when Gemini returns valid recommendation JSON" do
       before do
-        stub_claude_response(
+        stub_gemini_response(
           '[{"dance_name": "Cha Cha", "confidence": 0.9, "reasoning": "Perfect tempo for cha cha"}, ' \
           '{"dance_name": "Waltz", "confidence": 0.7, "reasoning": "Good 3/4 feel"}]'
         )
@@ -134,7 +135,7 @@ RSpec.describe AiAnalysisService, type: :service do
       end
 
       it "clamps confidence to 0.0-1.0 range" do
-        stub_claude_response(
+        stub_gemini_response(
           '[{"dance_name": "Cha Cha", "confidence": 1.5, "reasoning": "Over 100%"}]'
         )
         service = described_class.new(song: analyzed_song, rule_matches: [])
@@ -143,9 +144,9 @@ RSpec.describe AiAnalysisService, type: :service do
       end
     end
 
-    context "when Claude returns invalid JSON" do
+    context "when Gemini returns invalid JSON" do
       before do
-        stub_claude_response("I recommend cha cha, it has a great beat!")
+        stub_gemini_response("I recommend cha cha, it has a great beat!")
       end
 
       it "falls back to default recommendations from rule_matches" do
@@ -161,7 +162,7 @@ RSpec.describe AiAnalysisService, type: :service do
 
     context "when the API raises an error" do
       before do
-        allow(mock_messages).to receive(:create).and_raise(StandardError, "Network error")
+        allow(mock_client).to receive(:generate_content).and_raise(StandardError, "Network error")
       end
 
       it "falls back to default recommendations from rule_matches" do
@@ -186,9 +187,9 @@ RSpec.describe AiAnalysisService, type: :service do
       end
     end
 
-    context "when Claude returns blank response" do
+    context "when Gemini returns blank response" do
       before do
-        stub_claude_response("")
+        stub_gemini_response("")
       end
 
       it "falls back to default recommendations" do

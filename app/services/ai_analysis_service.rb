@@ -1,15 +1,18 @@
 class AiAnalysisService
-  MODEL = "claude-sonnet-4-20250514"
+  MODEL = "gemini-2.0-flash"
 
   def initialize(song:, rule_matches: [])
     @song = song
     @rule_matches = rule_matches
-    @client = Anthropic::Client.new(api_key: ENV.fetch("ANTHROPIC_API_KEY"))
+    @client = Gemini.new(
+      credentials: { service: "generative-language-api", api_key: ENV.fetch("GEMINI_API_KEY") },
+      options: { model: MODEL, server_sent_events: false }
+    )
   end
 
   def estimate_audio_features
     prompt = build_estimation_prompt
-    response = call_claude(prompt, system: estimation_system_prompt)
+    response = call_gemini(prompt, system: estimation_system_prompt)
     parse_estimation_response(response)
   rescue StandardError => e
     Rails.logger.error "AI estimation failed: #{e.message}"
@@ -18,7 +21,7 @@ class AiAnalysisService
 
   def refine_recommendations
     prompt = build_refinement_prompt
-    response = call_claude(prompt, system: refinement_system_prompt)
+    response = call_gemini(prompt, system: refinement_system_prompt)
     parse_refinement_response(response)
   rescue StandardError => e
     Rails.logger.error "AI refinement failed: #{e.message}"
@@ -27,14 +30,12 @@ class AiAnalysisService
 
   private
 
-  def call_claude(prompt, system:)
-    response = @client.messages.create(
-      model: MODEL,
-      max_tokens: 1024,
-      system: system,
-      messages: [{ role: "user", content: prompt }]
-    )
-    response.content.first.text
+  def call_gemini(prompt, system:)
+    response = @client.generate_content({
+      contents: { role: "user", parts: { text: prompt } },
+      systemInstruction: { parts: { text: system } }
+    })
+    response.dig("candidates", 0, "content", "parts", 0, "text")
   end
 
   def estimation_system_prompt
