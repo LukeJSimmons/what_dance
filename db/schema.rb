@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_14_130400) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_14_173620) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -45,6 +45,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_14_130400) do
     t.string "album"
     t.string "album_art_url"
     t.boolean "analyzed", default: false
+    t.datetime "analyzed_at"
     t.string "artist", null: false
     t.string "audio_features_source", default: "pending"
     t.datetime "created_at", null: false
