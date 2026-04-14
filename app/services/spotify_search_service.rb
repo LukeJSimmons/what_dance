@@ -1,5 +1,5 @@
 class SpotifySearchService
-  MAX_RESULTS = 15
+  MAX_RESULTS = 10
 
   def initialize(query:)
     @query = query
