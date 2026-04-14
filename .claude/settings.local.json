@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bundle install:*)",
+      "Bash(rails generate:*)",
+      "Bash(rails db:create)",
+      "Bash(rails db:migrate)",
+      "Bash(rails db:seed)",
+      "Bash(rails routes:*)",
+      "Bash(bundle exec:*)",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(rails tailwindcss:build)"
+    ]
+  }
+}

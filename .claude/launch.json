@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "Rails Server",
+      "runtimeExecutable": "bundle",
+      "runtimeArgs": ["exec", "rails", "server"],
+      "port": 3000
+    },
+    {
+      "name": "Tailwind CSS Watch",
+      "runtimeExecutable": "bin/rails",
+      "runtimeArgs": ["tailwindcss:watch"],
+      "port": 3000
+    },
+    {
+      "name": "Full Dev (foreman)",
+      "runtimeExecutable": "bin/dev",
+      "runtimeArgs": [],
+      "port": 3000
+    }
+  ]
+}
