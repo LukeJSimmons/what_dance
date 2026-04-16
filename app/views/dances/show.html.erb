@@ -1,5 +1,5 @@
 <div class="mb-6">
-  <%= link_to "&larr; All Dances".html_safe, dances_path, class: "text-indigo-600 hover:text-indigo-800" %>
+  <%= link_to "&larr; All Dances".html_safe, dances_path, class: "text-violet-600 hover:text-violet-800" %>
 </div>
 
 <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
@@ -21,7 +21,7 @@
   </div>
 
   <div class="flex gap-4 mt-4">
-    <span class="px-3 py-1 rounded-full text-sm font-medium bg-indigo-100 text-indigo-800">
+    <span class="px-3 py-1 rounded-full text-sm font-medium bg-violet-100 text-violet-800">
       <%= @dance.time_signature %> time
     </span>
     <span class="px-3 py-1 rounded-full text-sm font-medium bg-purple-100 text-purple-800">
@@ -35,11 +35,16 @@
 </div>
 
 <% if @recent_songs.any? %>
-  <h2 class="text-xl font-semibold text-gray-900 mb-4">Songs that match this dance</h2>
+  <h2 class="text-xl font-semibold text-gray-900 mb-4">
+    Songs that match this dance
+    <% if @total_songs > 10 %>
+      <span class="text-sm font-normal text-gray-500">(showing 10 of <%= @total_songs %>)</span>
+    <% end %>
+  </h2>
 
   <div class="space-y-2">
     <% @recent_songs.each do |song| %>
-      <%= link_to song_path(song), class: "flex items-center gap-4 p-3 bg-white rounded-lg border border-gray-200 hover:border-indigo-400 hover:shadow-md transition" do %>
+      <%= link_to song_path(song), class: "flex items-center gap-4 p-3 bg-white rounded-lg border border-gray-200 hover:border-violet-400 hover:shadow-md transition" do %>
         <% if song.album_art_url %>
           <img src="<%= song.album_art_url %>" alt="" class="w-10 h-10 rounded">
         <% end %>
