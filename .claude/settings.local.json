@@ -9,7 +9,11 @@
       "Bash(rails routes:*)",
       "Bash(bundle exec:*)",
       "mcp__Claude_Preview__preview_start",
-      "Bash(rails tailwindcss:build)"
+      "Bash(rails tailwindcss:build)",
+      "Bash(rails runner:*)",
+      "Bash(bin/rails tailwindcss:build)",
+      "Bash(git add:*)",
+      "Bash(git commit -m ':*)"
     ]
   }
 }

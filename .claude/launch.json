@@ -4,20 +4,23 @@
     {
       "name": "Rails Server",
       "runtimeExecutable": "bundle",
-      "runtimeArgs": ["exec", "rails", "server"],
-      "port": 3000
+      "runtimeArgs": ["exec", "rails", "server", "-p", "3005"],
+      "port": 3005,
+      "cwd": "/Users/lukesimmons/Documents/Code/Personal/what_dance"
     },
     {
       "name": "Tailwind CSS Watch",
-      "runtimeExecutable": "bin/rails",
+      "runtimeExecutable": "/Users/lukesimmons/Documents/Code/Personal/what_dance/bin/rails",
       "runtimeArgs": ["tailwindcss:watch"],
-      "port": 3000
+      "port": 3000,
+      "cwd": "/Users/lukesimmons/Documents/Code/Personal/what_dance"
     },
     {
       "name": "Full Dev (foreman)",
-      "runtimeExecutable": "bin/dev",
+      "runtimeExecutable": "/Users/lukesimmons/Documents/Code/Personal/what_dance/bin/dev",
       "runtimeArgs": [],
-      "port": 3000
+      "port": 3005,
+      "cwd": "/Users/lukesimmons/Documents/Code/Personal/what_dance"
     }
   ]
 }
