@@ -1,1 +1,10 @@
 @import "tailwindcss";
+
+.logo-font {
+  font-family: 'Righteous', sans-serif;
+  letter-spacing: 0.02em;
+}
+
+body {
+  font-family: 'Poppins', sans-serif;
+}

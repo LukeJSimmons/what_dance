@@ -1,5 +1,5 @@
 <div class="mb-8">
-  <%= link_to "&larr; Search another song".html_safe, root_path, class: "text-indigo-600 hover:text-indigo-800" %>
+  <%= link_to "&larr; Search another song".html_safe, root_path, class: "text-violet-600 hover:text-violet-800" %>
 </div>
 
 <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
@@ -17,7 +17,7 @@
 
       <% if @song.tempo %>
         <div class="flex gap-4 mt-4 flex-wrap">
-          <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-indigo-100 text-indigo-800">
+          <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-violet-100 text-violet-800">
             <%= @song.tempo.round %> BPM
           </span>
           <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-purple-100 text-purple-800">
@@ -80,10 +80,10 @@
     <% if @available_categories.size > 1 %>
       <div class="flex gap-2 flex-wrap">
         <%= link_to "All", song_path(@song, category: "all"),
-            class: "px-3 py-1.5 text-sm rounded-lg font-medium transition #{@category_filter == 'all' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}" %>
+            class: "px-3 py-1.5 text-sm rounded-lg font-medium transition #{@category_filter == 'all' ? 'bg-violet-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}" %>
         <% @available_categories.each do |cat| %>
           <%= link_to cat.capitalize, song_path(@song, category: cat),
-              class: "px-3 py-1.5 text-sm rounded-lg font-medium transition #{@category_filter == cat ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}" %>
+              class: "px-3 py-1.5 text-sm rounded-lg font-medium transition #{@category_filter == cat ? 'bg-violet-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}" %>
         <% end %>
       </div>
     <% end %>
@@ -94,7 +94,7 @@
       <div class="bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <%= link_to dance_path(song_dance.dance), class: "text-lg font-semibold text-gray-900 hover:text-indigo-600" do %>
+            <%= link_to dance_path(song_dance.dance), class: "text-lg font-semibold text-gray-900 hover:text-violet-600" do %>
               <%= song_dance.dance.name %>
             <% end %>
             <div class="flex gap-1">

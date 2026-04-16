@@ -14,6 +14,10 @@
     <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
     <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
@@ -24,15 +28,15 @@
   </head>
 
   <body class="min-h-screen bg-gray-50">
-    <nav class="bg-indigo-600 text-white px-6 py-4">
+    <nav class="bg-violet-700 text-white px-6 py-4 shadow-md">
       <div class="max-w-4xl mx-auto flex justify-between items-center">
-        <%= link_to "What Dance?", root_path, class: "text-2xl font-bold hover:text-indigo-200" %>
+        <%= link_to "What Dance?", root_path, class: "logo-font text-3xl hover:text-violet-200 transition-colors" %>
         <div class="flex gap-4 items-center">
-          <%= link_to "Dances", dances_path, class: "hover:text-indigo-200" %>
+          <%= link_to "Dances", dances_path, class: "hover:text-violet-200 transition-colors" %>
           <% if user_signed_in? %>
-            <%= button_to "Sign Out", destroy_user_session_path, method: :delete, class: "hover:text-indigo-200 bg-transparent border-0 text-white cursor-pointer" %>
+            <%= button_to "Sign Out", destroy_user_session_path, method: :delete, class: "hover:text-violet-200 bg-transparent border-0 text-white cursor-pointer transition-colors" %>
           <% else %>
-            <%= link_to "Sign In", new_user_session_path, class: "hover:text-indigo-200" %>
+            <%= link_to "Sign In", new_user_session_path, class: "hover:text-violet-200 transition-colors" %>
           <% end %>
         </div>
       </div>
