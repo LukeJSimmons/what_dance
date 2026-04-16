@@ -172,6 +172,49 @@ RSpec.describe AiAnalysisService, type: :service do
         expect(stub).to have_been_requested.twice
       end
     end
+
+    context "when the song is in a genre where 3/4 is effectively nonexistent" do
+      # These genres skip the 3/4 gate entirely — adding them cuts spurious
+      # 4/4 → 3/4 flips for genres like disco, funk, hip-hop, EDM, etc.
+      %w[disco funk hip-hop rap edm electronic house techno reggae metal punk].each do |genre|
+        it "skips the gate for '#{genre}'" do
+          response = JSON.generate({
+            audio_features: { tempo: 110.0, time_signature: 4, energy: 0.75, genre: genre },
+            recommendations: [
+              { dance_name: "Salsa", confidence: 0.7, reasoning: "Fits", double_time: false }
+            ]
+          })
+          stub = stub_groq_response(response)
+          song_in_genre = create(:song, genre: genre)
+          described_class.new(song: song_in_genre).estimate_and_recommend
+          expect(stub).to have_been_requested.once
+        end
+      end
+
+      it "skips the gate for compound sub-genres like 'electronic dance'" do
+        response = JSON.generate({
+          audio_features: { tempo: 128.0, time_signature: 4, energy: 0.9, genre: "electronic dance" },
+          recommendations: []
+        })
+        stub = stub_groq_response(response)
+        edm_song = create(:song, genre: "electronic dance")
+        described_class.new(song: edm_song).estimate_and_recommend
+        expect(stub).to have_been_requested.once
+      end
+
+      it "does NOT skip the gate for genres that have real 3/4 representatives (jazz, country)" do
+        response = JSON.generate({
+          audio_features: { tempo: 110.0, time_signature: 4, energy: 0.6, genre: "jazz" },
+          recommendations: [
+            { dance_name: "Foxtrot", confidence: 0.7, reasoning: "Fits", double_time: false }
+          ]
+        })
+        stub = stub_groq_response(response)
+        jazz_song = create(:song, genre: "jazz")
+        described_class.new(song: jazz_song).estimate_and_recommend
+        expect(stub).to have_been_requested.twice
+      end
+    end
   end
 
   describe "#refine_recommendations" do
