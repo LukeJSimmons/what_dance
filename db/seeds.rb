@@ -17,7 +17,9 @@ dances = [
   { name: "Argentine Tango", categories: ["social"], time_signature: "4/4", time_signature_beats: 4, min_tempo: 112, max_tempo: 140, description: "An improvisational, intimate dance with close embrace and complex footwork." },
   { name: "Bolero", categories: ["rhythm"], time_signature: "4/4", time_signature_beats: 4, min_tempo: 96, max_tempo: 104, description: "A slow, romantic dance with controlled, smooth movements and rise and fall." },
   { name: "Mambo", categories: ["rhythm", "latin"], time_signature: "4/4", time_signature_beats: 4, min_tempo: 180, max_tempo: 200, description: "A fast, energetic Latin dance with strong hip action and quick footwork." },
-  { name: "Blues", categories: ["social"], time_signature: "4/4", time_signature_beats: 4, min_tempo: 40, max_tempo: 100, description: "A slow, expressive dance emphasizing connection and musicality." }
+  { name: "Blues", categories: ["social"], time_signature: "4/4", time_signature_beats: 4, min_tempo: 40, max_tempo: 100, description: "A slow, expressive dance emphasizing connection and musicality." },
+  { name: "Club Swing", categories: ["swing", "social"], time_signature: "4/4", time_signature_beats: 4, min_tempo: 100, max_tempo: 160, description: "A casual, social swing dance with simple patterns and a relaxed feel." },
+  { name: "Hustle", categories: ["rhythm", "social"], time_signature: "4/4", time_signature_beats: 4, min_tempo: 100, max_tempo: 128, description: "A fast, slotted partner dance born in the disco era with quick turns and footwork." }
 ]
 
 dances.each do |dance_attrs|
