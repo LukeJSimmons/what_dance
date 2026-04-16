@@ -48,8 +48,8 @@ class SongResearchService
 
   def search_query
     # Target music-theory and chord-chart sites that typically include time
-    # signature in their content. Quoting the title avoids loose matches.
-    %("#{@song.title}" #{@song.artist} time signature waltz 3/4 4/4)
+    # signature and BPM in their content. Quoting the title avoids loose matches.
+    %("#{@song.title}" #{@song.artist} time signature BPM tempo beats per minute)
   end
 
   def api_key

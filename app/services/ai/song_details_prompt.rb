@@ -76,7 +76,7 @@ module Ai
 
       research_section = <<~TEXT
 
-        Web research about this song (use this to inform your time signature determination):
+        Web research about this song (use this to inform your time signature and tempo/BPM determination):
         #{research_snippets.map.with_index(1) { |s, i| "#{i}. #{s}" }.join("\n")}
       TEXT
 
