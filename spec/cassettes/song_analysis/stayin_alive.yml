@@ -51,4 +51,97 @@ http_interactions:
         slightly below Bachata''s typical tempo range, the song''s laid-back groove
         could work for a slower Bachata interpretation.\"}]}"}}]}'
   recorded_at: Tue, 14 Apr 2026 17:00:01 GMT
+- request:
+    method: post
+    uri: https://api.groq.com/openai/v1/chat/completions
+    body:
+      encoding: UTF-8
+      string: '{"model":"llama-3.3-70b-versatile","messages":[{"role":"system","content":"You
+        are a music theory specialist. Your only task: confirm whether a song is in
+        3/4 waltz time or 4/4.\n\nRespond ONLY with valid JSON: {\"time_signature\":
+        3, \"reasoning\": \"\u003cone sentence\u003e\"} or {\"time_signature\": 4,
+        \"reasoning\": \"\u003cone sentence\u003e\"}\n\n4/4 is the default for nearly
+        all popular music. Only output 3 when you have strong reason to believe the
+        song has an unmistakable, continuous ONE-two-three waltz accent landing on
+        every bar.\n\nTrue 3/4 waltzes (confirmed triple meter):\n- \"Moon River\"\n-
+        \"My Favorite Things\"\n- \"Lose Control\" by Teddy Swims\n- \"Can''t Help
+        Falling in Love\" by Elvis Presley\n- \"Come Away with Me\" by Norah Jones\n\nSongs
+        that feel lilting, triplet-y, or waltz-adjacent but are NOT 3/4 — do NOT flip
+        these to 3/4:\n- \"If I Didn''t Have You\" from Monsters Inc by Randy Newman
+        — jazzy big-band swing, squarely 4/4\n- Any song in swing, shuffle, or jazz-triplet
+        feel — triplet subdivisions sit inside 4/4, not 3/4\n- Slow soul or R\u0026B
+        ballads that sway — swaying is not the same as triple meter\n- Ballads with
+        triplet runs, gospel 6/8, bossa nova, compound-meter grooves — all stay 4/4
+        for our purposes\n\nIf you cannot clearly hear every bar landing on ONE-two-three,
+        output 4.\n"},{"role":"user","content":"Re-examine the time signature of \"Stayin''
+        Alive\" by Bee Gees (genre unknown).\n\nDoes this song have an unmistakable
+        ONE-two-three waltz accent on every bar, or is it 4/4?\nApply the guidance
+        above carefully. When in doubt, 4/4.\n"}],"response_format":{"type":"json_object"}}'
+    headers:
+      User-Agent:
+      - Faraday v2.14.1
+      Authorization:
+      - Bearer <GROQ_API_KEY>
+      Content-Type:
+      - application/json
+      Accept-Encoding:
+      - gzip;q=1.0,deflate;q=0.6,identity;q=0.3
+      Accept:
+      - "*/*"
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      Date:
+      - Wed, 15 Apr 2026 13:19:37 GMT
+      Content-Type:
+      - application/json
+      Transfer-Encoding:
+      - chunked
+      Connection:
+      - keep-alive
+      Cache-Control:
+      - private, max-age=0, no-store, no-cache, must-revalidate
+      Server:
+      - cloudflare
+      Vary:
+      - Origin
+      X-Groq-Region:
+      - msp
+      X-Ratelimit-Limit-Requests:
+      - '1000'
+      X-Ratelimit-Limit-Tokens:
+      - '12000'
+      X-Ratelimit-Remaining-Requests:
+      - '993'
+      X-Ratelimit-Remaining-Tokens:
+      - '11550'
+      X-Ratelimit-Reset-Requests:
+      - 10m4.8s
+      X-Ratelimit-Reset-Tokens:
+      - 2.25s
+      X-Request-Id:
+      - req_01kp8mr69yewa8136ytz8pvpxs
+      Set-Cookie:
+      - __cf_bm=rQ0HNfmFbDzS2OXCN_08ayLvQ1lULIaGb5JOKggm8Ds-1776259176.7292662-1.0.1.1-rJAxB08M_040kVn6D9UQGxhoUjstb18RiZwWiK3st6Vj3Y7mtTdHRgqk7bJJ8xGdDfCq.CrzTqMaZsgGuE.gu241PBTB.paK6Oxd1KUHKw9LpSxiqERVf6GZlYfViWHO;
+        HttpOnly; Secure; Path=/; Domain=groq.com; Expires=Wed, 15 Apr 2026 13:49:37
+        GMT
+      Strict-Transport-Security:
+      - max-age=15552000
+      Cf-Cache-Status:
+      - DYNAMIC
+      Cf-Ray:
+      - 9ecb3e2e8a95add5-ATL
+      Alt-Svc:
+      - h3=":443"; ma=86400
+    body:
+      encoding: ASCII-8BIT
+      string: '{"id":"chatcmpl-9200bb28-237d-4a48-8010-d2342af585fb","object":"chat.completion","created":1776259177,"model":"llama-3.3-70b-versatile","choices":[{"index":0,"message":{"role":"assistant","content":"{\n  \"time_signature\":
+        4,\n   \"reasoning\": \"The song''s rhythm has a strong emphasis on the first
+        beat of each measure but features prominent syncopation and a four-beat groove
+        characteristic of disco music, which is typically in 4/4 time.\"\n}"},"logprobs":null,"finish_reason":"stop"}],"usage":{"queue_time":0.008236263,"prompt_tokens":449,"prompt_time":0.038928931,"completion_tokens":58,"completion_time":0.201472721,"total_tokens":507,"total_time":0.240401652},"usage_breakdown":null,"system_fingerprint":"fp_d42c28f9ce","x_groq":{"id":"req_01kp8mr69yewa8136ytz8pvpxs","seed":61905507},"service_tier":"on_demand"}
+
+        '
+  recorded_at: Wed, 15 Apr 2026 13:19:37 GMT
 recorded_with: VCR 6.4.0

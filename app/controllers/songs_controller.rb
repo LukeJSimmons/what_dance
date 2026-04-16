@@ -46,15 +46,37 @@ class SongsController < ApplicationController
 
   def show
     @song = Song.find(params[:id])
-    @song_dances = @song.song_dances.includes(:dance).order(confidence: :desc)
+    all_song_dances = @song.song_dances.includes(:dance).order(confidence: :desc)
+
+    @available_categories = all_song_dances.flat_map { |sd| sd.dance.categories }.uniq
+    default_category = all_song_dances.first&.dance&.categories&.first
+    @category_filter = params[:category].presence || default_category
+
+    @song_dances = if @category_filter.present? && @category_filter != "all"
+      all_song_dances.select { |sd| sd.dance.categories.include?(@category_filter) }
+    else
+      all_song_dances
+    end
   end
 
   def reanalyze
     @song = Song.find(params[:id])
-    @song.update!(analyzed: false, tempo: nil, time_signature: nil, energy: nil, audio_features_source: "pending")
+    @song.update!(analyzed: false, tempo: nil, time_signature: nil, energy: nil, audio_features_source: "pending", time_signature_source: "ai_initial", time_signature_reasoning: nil)
     @song.song_dances.destroy_all
     SongAnalysisOrchestrator.new(song: @song).call
     redirect_to song_path(@song), notice: "Song analysis updated"
+  rescue AiRateLimitError => e
+    redirect_to song_path(@song), alert: ai_rate_limit_message(e)
+  end
+
+  def correct_time_signature
+    @song = Song.find(params[:id])
+    time_sig = params[:time_signature].to_i
+    return redirect_to song_path(@song), alert: "Invalid time signature" unless [3, 4].include?(time_sig)
+
+    @song.update!(time_signature: time_sig, time_signature_source: "user_corrected")
+    SongAnalysisOrchestrator.new(song: @song).rematch_dances
+    redirect_to song_path(@song), notice: "Time signature corrected — dances updated"
   rescue AiRateLimitError => e
     redirect_to song_path(@song), alert: ai_rate_limit_message(e)
   end

@@ -12,7 +12,8 @@ FactoryBot.define do
       tempo { 120.0 }
       time_signature { 4 }
       energy { 0.7 }
-      audio_features_source { "spotify" }
+      audio_features_source { "ai_estimated" }
+      time_signature_source { "ai_initial" }
     end
 
     trait :ai_estimated do

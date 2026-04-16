@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_14_173620) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_16_114732) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -55,6 +55,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_14_173620) do
     t.string "spotify_url"
     t.float "tempo"
     t.integer "time_signature"
+    t.text "time_signature_reasoning"
+    t.string "time_signature_source", default: "ai_initial"
     t.string "title", null: false
     t.datetime "updated_at", null: false
     t.index ["analyzed"], name: "index_songs_on_analyzed"

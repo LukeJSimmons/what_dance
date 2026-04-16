@@ -19,12 +19,32 @@ RSpec.describe Song, type: :model do
       expect(build(:song, audio_features_source: "pending")).to be_valid
     end
 
-    it "is valid with audio_features_source of 'spotify'" do
-      expect(build(:song, audio_features_source: "spotify")).to be_valid
-    end
-
     it "is valid with audio_features_source of 'ai_estimated'" do
       expect(build(:song, audio_features_source: "ai_estimated")).to be_valid
+    end
+
+    it "is not valid with audio_features_source of 'spotify'" do
+      expect(build(:song, audio_features_source: "spotify")).not_to be_valid
+    end
+
+    it "is valid with time_signature_source of 'ai_initial'" do
+      expect(build(:song, time_signature_source: "ai_initial")).to be_valid
+    end
+
+    it "is valid with time_signature_source of 'ai_gate_corrected'" do
+      expect(build(:song, time_signature_source: "ai_gate_corrected")).to be_valid
+    end
+
+    it "is valid with time_signature_source of 'user_corrected'" do
+      expect(build(:song, time_signature_source: "user_corrected")).to be_valid
+    end
+
+    it "is valid with nil time_signature_source" do
+      expect(build(:song, time_signature_source: nil)).to be_valid
+    end
+
+    it "is not valid with an unrecognised time_signature_source" do
+      expect(build(:song, time_signature_source: "spotify")).not_to be_valid
     end
   end
 
@@ -34,12 +54,13 @@ RSpec.describe Song, type: :model do
   end
 
   describe "analyzed trait" do
-    it "creates an analyzed song with spotify features" do
+    it "creates an analyzed song with AI-estimated features" do
       song = create(:song, :analyzed)
       expect(song.analyzed).to be true
       expect(song.tempo).to eq(120.0)
       expect(song.time_signature).to eq(4)
-      expect(song.audio_features_source).to eq("spotify")
+      expect(song.audio_features_source).to eq("ai_estimated")
+      expect(song.time_signature_source).to eq("ai_initial")
     end
   end
 

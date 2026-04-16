@@ -10,6 +10,7 @@ Rails.application.routes.draw do
     end
     member do
       post :reanalyze
+      patch :correct_time_signature
     end
   end
 
